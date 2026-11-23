@@ -38,6 +38,7 @@ GOH_GIT_DEADLINE_MIN_FILES=16           # read 18 (2026-11-15, GOH.FLOORREQ)
 GOH_INSTALLED_VERSION_MIN_FILES=5       # read 6 (2026-11-15, GOH.FLOORREQ)
 GOH_MKTEMP_PORTABLE_MIN_FILES=16        # read 18 (2026-11-15, GOH.FLOORREQ)
 GOH_PLURAL_HEDGE_MIN_FILES=133          # read 148 (2026-11-15, GOH.FLOORREQ)
+GOH_LOCALE_PREFIX_MIN_FILES=16          # read 18
 
 # The release version lives in ONE place: project.yml's MARKETING_VERSION, which
 # becomes the bundle's CFBundleShortVersionString. The pre-push tag check reads
