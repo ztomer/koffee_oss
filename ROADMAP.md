@@ -37,15 +37,20 @@ v0.2.0.
 
 ## Release path
 
-1. Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in `project.yml`,
-   the ONE version source (`.gatesrc` declares it, so the pre-push refuses a
-   `v<semver>` tag the bundle would not report).
-2. `tools/gate.sh --full` green; build Release, replace `/Applications/Koffee.app`,
-   confirm `CFBundleShortVersionString` is the new version and the app launches.
-3. `git tag -a vX.Y.Z` with the notes (what changed, what was wrong, what to
-   re-check), then ONE push: `git push origin main vX.Y.Z`; prove it with
-   `git fetch`, `rev-list --count origin/main..main` = 0 and the tag in
-   `git ls-remote --tags origin`.
+`goh ship --item ID --summary TEXT` from the main checkout. Its release step is
+`tools/ship_release.sh {version}` (`.gatesrc` GOH_SHIP_RELEASE), which
+replaces the hand ritual this section used to list:
+
+1. refuses a version not newer than `project.yml`'s `MARKETING_VERSION` (the ONE
+   version source), a dirty tree or an existing tag;
+2. runs `tools/gate.sh --full` unless goh recorded the start commit green
+   (`goh ship verdict`: ship's push step just gated that tree);
+3. cuts CHANGELOG.md's Unreleased into the version's stanza and bumps
+   `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in one commit;
+4. builds Release ONCE through `tools/arch_gate.sh`, installs
+   `/Applications/Koffee.app`, proves `CFBundleShortVersionString` and
+   `CFBundleVersion`, launches it;
+5. tags `vX.Y.Z` last; ship pushes `main` and the tag.
 
 ## Phase 1 - parked product work (the only open item)
 

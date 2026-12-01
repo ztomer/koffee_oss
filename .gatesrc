@@ -39,6 +39,7 @@ GOH_INSTALLED_VERSION_MIN_FILES=5       # read 6 (2026-11-15, GOH.FLOORREQ)
 GOH_MKTEMP_PORTABLE_MIN_FILES=16        # read 18 (2026-11-15, GOH.FLOORREQ)
 GOH_PLURAL_HEDGE_MIN_FILES=133          # read 148 (2026-11-15, GOH.FLOORREQ)
 GOH_LOCALE_PREFIX_MIN_FILES=16          # read 18
+GOH_RELEASE_QUIET_MIN_FILES=1           # read 2 (2026-11-30, CIP.KOFFEEOSS: tools/ship_release*.sh)
 
 # The release version lives in ONE place: project.yml's MARKETING_VERSION, which
 # becomes the bundle's CFBundleShortVersionString. The pre-push tag check reads
@@ -56,3 +57,11 @@ GOH_INSTALLS='/Applications/Koffee.app'
 
 # Roadmap file the goh roadmap gate checks (GOH.ROADMAPREQ).
 GOH_ROADMAP=ROADMAP.md
+
+# The release kit `goh ship` drives (CIP.KOFFEEOSS): the ROADMAP's release path as one command.
+# It skips the full gate only on goh's recorded verdict for the start commit (`goh ship verdict`),
+# builds Release once (through tools/arch_gate.sh), installs /Applications/Koffee.app, proves its
+# version, and tags last; ship then pushes main and the tag. The kit installs, so no
+# GOH_SHIP_INSTALL. CHANGELOG.md's Unreleased is cut into the version's stanza (goh's changelog_cut).
+GOH_SHIP_RELEASE='tools/ship_release.sh {version}'
+GOH_SHIP_CHANGELOG=cut

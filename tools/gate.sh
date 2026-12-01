@@ -44,6 +44,9 @@ case "${1:-}" in
     # and it is what says the checker can still fail.
     bash "$here/arch_gate_test.sh"
     bash "$here/arch_gate.sh"
+    # The release kit goh ship drives (tools/ship_release.sh), every step behind a seam: no
+    # build, no install, no tag outside the test's own throwaway repos.
+    bash "$here/ship_release_test.sh"
     # No Python layers: koffee_etl/ (USDA nutrition + Wger exercise pipeline)
     # was removed 2026-09 - non-coffee feature strip.
     ;;
