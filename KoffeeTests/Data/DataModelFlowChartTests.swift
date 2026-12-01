@@ -49,12 +49,26 @@ extension DataModelFlowTests {
 
     // Test full chart data flow with doses
     func testChartDataGeneration_FullFlow() throws {
+        try assertChartFullFlow(readAt: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!)
+    }
+
+    /// The same flow read at 23:30 (KO.TESTSRED): the dose went in at "now + 1 h", which after 23:00 is
+    /// tomorrow, so today's filter found nothing and the suite ran red every late evening.
+    func testChartDataGeneration_FullFlow_readLateInTheEvening() throws {
+        try assertChartFullFlow(readAt: Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: Date())!)
+    }
+
+    private func assertChartFullFlow(readAt instant: Date, line: UInt = #line) throws {
+        DateHelper.pinnedNow = instant
+        defer { DateHelper.pinnedNow = nil }
         let calendar = Calendar.current
-        let now = Date()
+        let now = DateHelper.now
         let dayKey = calendar.dateComponents([.year, .month, .day], from: now).description
 
-        // Add dose
-        try doseRepo.addWithId(id: "CHART-FULL-1-\(dayKey)", beverageId: nil, timestamp: now.addingTimeInterval(3600), caffeineMg: 95, beverageName: "Coffee")
+        // Add a dose at a fixed hour of the pinned day, inside the chart's wake-to-sleep window, never at an
+        // offset from the instant: "now + 1 h" leaves the day for the last hour of every evening.
+        let doseAt = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: now)!
+        try doseRepo.addWithId(id: "CHART-FULL-1-\(dayKey)", beverageId: nil, timestamp: doseAt, caffeineMg: 95, beverageName: "Coffee")
 
         let saveExp = expectation(description: "data added")
         saveExp.assertForOverFulfill = false
@@ -87,15 +101,15 @@ extension DataModelFlowTests {
         )
 
         // Verify data flow
-        XCTAssertEqual(doses.count, 1, "Should have 1 dose")
-        XCTAssertGreaterThan(chartData.count, 0, "Should generate chart points")
+        XCTAssertEqual(doses.count, 1, "Should have 1 dose", line: line)
+        XCTAssertGreaterThan(chartData.count, 0, "Should generate chart points", line: line)
+        guard let doseTime = doses.first?.0, let lastPoint = chartData.last else { return }
 
         // Find point at or after dose time (first point is at wake time, dose is later)
-        let doseTime = doses[0].0
-        let pointAfterDose = chartData.first { $0.time >= doseTime } ?? chartData.last!
+        let pointAfterDose = chartData.first { $0.time >= doseTime } ?? lastPoint
 
         // Verify Caffeine is in the data at/after dose time
-        XCTAssertTrue(pointAfterDose.compoundLevels["Caffeine"] ?? 0 > 0, "Should have caffeine at dose time")
+        XCTAssertTrue(pointAfterDose.compoundLevels["Caffeine"] ?? 0 > 0, "Should have caffeine at dose time", line: line)
     }
 
     // MARK: - Regression Tests for Date Handling

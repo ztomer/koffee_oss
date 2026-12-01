@@ -27,15 +27,40 @@ final class QueryServiceTests: XCTestCase {
         XCTAssertEqual(summary.totalCaffeineMg, 145.0)
     }
 
-    func testCaffeineCurve() throws {
-        let now = Date()
-        try doseRepo.add(timestamp: now, caffeineMg: 95.0, beverageName: "Coffee")
-        try doseRepo.add(timestamp: now.addingTimeInterval(3600), caffeineMg: 50.0, beverageName: "Tea")
+    override func tearDown() {
+        DateHelper.pinnedNow = nil
+        super.tearDown()
+    }
 
-        let curve = queryService.caffeineCurveForDay(Date())
-        XCTAssertEqual(curve.count, 2)
-        XCTAssertEqual(curve[0].cumulativeMg, 95.0)
-        XCTAssertEqual(curve[1].cumulativeMg, 145.0)
+    /// Today at `hour:minute` on the calendar the repository filters days by.
+    private func today(_ hour: Int, _ minute: Int) -> Date {
+        Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date())!
+    }
+
+    /// Two doses an hour apart sum along the day's curve, whenever in the day the curve is read. The
+    /// clock is pinned at noon and at 23:30 (KO.TESTSRED): the suite ran red every evening after 23:00
+    /// because the second dose went in at "now + 1 h", which is tomorrow by then.
+    func testCaffeineCurve() throws {
+        try assertCaffeineCurve(readAt: today(12, 0))
+    }
+
+    func testCaffeineCurve_readLateInTheEvening() throws {
+        try assertCaffeineCurve(readAt: today(23, 30))
+    }
+
+    private func assertCaffeineCurve(readAt instant: Date, line: UInt = #line) throws {
+        DateHelper.pinnedNow = instant
+        // The doses sit at fixed hours of the pinned day, never at an offset from the instant: "now + 1 h"
+        // leaves the day for the last hour of every evening.
+        let morning = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: DateHelper.now)!
+        try doseRepo.add(timestamp: morning, caffeineMg: 95.0, beverageName: "Coffee")
+        try doseRepo.add(timestamp: morning.addingTimeInterval(3600), caffeineMg: 50.0, beverageName: "Tea")
+
+        let curve = queryService.caffeineCurveForDay(DateHelper.now)
+        XCTAssertEqual(curve.count, 2, line: line)
+        guard curve.count == 2 else { return }
+        XCTAssertEqual(curve[0].cumulativeMg, 95.0, line: line)
+        XCTAssertEqual(curve[1].cumulativeMg, 145.0, line: line)
     }
 
     func testSummaryForEmptyDay() {
