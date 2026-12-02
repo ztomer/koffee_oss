@@ -7,8 +7,10 @@ class MenuBarManager: ObservableObject {
     private var _statusItem: NSStatusItem?
     var popover: NSPopover?
 
-    @Published var currentLevel: Double = 0
-    @Published var riskLevel: RiskLevel = .low
+    /// One computed value for the level and the risk shown together (`MenuBarStatus`).
+    @Published private(set) var status: MenuBarStatus = .empty
+    var currentLevel: Double { status.currentMg }
+    var riskLevel: RiskLevel { status.risk }
     weak var appState: AppState?
     private var cancellables = Set<AnyCancellable>()
 
@@ -27,7 +29,7 @@ class MenuBarManager: ObservableObject {
         }
 
         popover = NSPopover()
-        popover?.contentSize = NSSize(width: 280, height: 190)
+        popover?.contentSize = NSSize(width: 280, height: 205)
         popover?.behavior = .transient
         popover?.contentViewController = NSHostingController(rootView: MenuBarPopoverView(controller: self))
 
@@ -51,24 +53,13 @@ class MenuBarManager: ObservableObject {
             .sink { [weak self] level, bedtime in
                 guard let self = self else { return }
                 let limit = self.appState?.safeCaffeineLimit ?? CaffeineConstants.defaultBedtimeMg
-                let risk: RiskLevel
-                if bedtime > limit * 1.5 {
-                    risk = .critical
-                } else if bedtime > limit {
-                    risk = .high
-                } else if bedtime > limit * 0.5 {
-                    risk = .medium
-                } else {
-                    risk = .low
-                }
-                self.updateStatus(level: level, risk: risk)
+                self.updateStatus(MenuBarStatus(currentMg: level, bedtimeMg: bedtime, limit: limit))
             }
             .store(in: &cancellables)
     }
 
-    func updateStatus(level: Double, risk: RiskLevel) {
-        self.currentLevel = level
-        self.riskLevel = risk
+    func updateStatus(_ status: MenuBarStatus) {
+        self.status = status
         updateStatusIcon()
     }
 
@@ -149,7 +140,7 @@ class MenuBarManager: ObservableObject {
             }
         }
 
-        button.title = " \(Int(currentLevel))mg"
+        button.title = " \(Int(status.shownMg))mg"
     }
 
     @objc private func togglePopover() {
@@ -186,12 +177,15 @@ struct MenuBarPopoverView: View {
 
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Current Level")
+                    Text("At Bedtime")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                    Text("\(Int(controller.currentLevel))mg")
+                    Text("\(Int(controller.status.shownMg))mg")
                         .font(.system(size: 24, weight: .bold, design: .monospaced))
                         .foregroundStyle(.orange)
+                    Text("now \(Int(controller.status.currentMg))mg")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -247,7 +241,7 @@ struct MenuBarPopoverView: View {
             Spacer()
         }
         .padding()
-        .frame(width: 280, height: 190)
+        .frame(width: 280, height: 205)
     }
 
     private var riskBadge: some View {

@@ -125,7 +125,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menuBarController = MenuBarManager()
         menuBarController?.setup()
-        menuBarController?.updateStatus(level: 0, risk: .low)
+        menuBarController?.updateStatus(.empty)
 
         Task { @MainActor in
             do {

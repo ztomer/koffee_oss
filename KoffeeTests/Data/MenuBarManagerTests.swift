@@ -26,7 +26,7 @@ final class MenuBarManagerTests: XCTestCase {
 
         let exp = expectation(description: "caffeine level updated")
         exp.assertForOverFulfill = false
-        let cancellable = manager.$currentLevel.dropFirst().sink { level in
+        let cancellable = manager.$status.map(\.currentMg).dropFirst().sink { level in
             if level > 0 { exp.fulfill() }
         }
 
