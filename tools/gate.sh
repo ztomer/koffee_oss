@@ -47,6 +47,7 @@ case "${1:-}" in
     # The release kit goh ship drives (tools/ship_release.sh), every step behind a seam: no
     # build, no install, no tag outside the test's own throwaway repos.
     bash "$here/ship_release_test.sh"
+    bash "$here/capture_ui_test.sh"
     # No Python layers: koffee_etl/ (USDA nutrition + Wger exercise pipeline)
     # was removed 2026-09 - non-coffee feature strip.
     ;;

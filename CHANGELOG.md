@@ -6,6 +6,11 @@ commit changed.
 
 ## Unreleased
 
+**The UI has an offscreen capture the push judges.** `tools/capture_ui.sh`, declared as
+`GOH_CAPTURE` in `.gatesrc`, builds the app and draws every `RenderHarness` surface (dashboard,
+notifications, menu bar) from a fixture into a PNG, never onto the screen; goh's pre-push check
+then reads each for a real page. `tools/capture_ui_test.sh` proves it can fail (KO.CAPTUREDECL).
+
 **The plan is pruned to what is open.** `ROADMAP.md` is the one forward-looking
 file, and the closed rows (Phase 0b's K1-K5, Phase 0c's L1-L2, Phase 0d's
 L3-L5, Phase 1's G1-G7, Phase 2's P1) have left it. What each was, and why it

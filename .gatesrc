@@ -65,3 +65,10 @@ GOH_ROADMAP=ROADMAP.md
 # GOH_SHIP_INSTALL. CHANGELOG.md's Unreleased is cut into the version's stanza (goh's changelog_cut).
 GOH_SHIP_RELEASE='tools/ship_release.sh {version}'
 GOH_SHIP_CHANGELOG=cut
+
+# The offscreen capture goh's pre-push check runs and judges (GOH.CAPTUREDECLARED, KO.CAPTUREDECL):
+# every RenderHarness surface drawn from an in-memory fixture into a bitmap, one PNG each, never the
+# screen. It builds the app first (the export has no Koffee.xcodeproj), so it gets more than the
+# default 300 s on a cold build cache; tools/capture_ui_test.sh calibrates it.
+GOH_CAPTURE='tools/capture_ui.sh'
+GOH_CAPTURE_TIMEOUT=600
