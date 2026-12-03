@@ -72,3 +72,4 @@ GOH_SHIP_CHANGELOG=cut
 # default 300 s on a cold build cache; tools/capture_ui_test.sh calibrates it.
 GOH_CAPTURE='tools/capture_ui.sh'
 GOH_CAPTURE_TIMEOUT=600
+GOH_LIVE_REGION_MIN_FILES=16            # GOH.LIVEREDRAWGATE canary 2026-12-03 (EST.LIVEREGIONFLOORS)
