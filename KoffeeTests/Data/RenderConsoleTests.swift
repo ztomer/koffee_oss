@@ -18,7 +18,7 @@ final class RenderConsoleTests: XCTestCase {
         let stderr: String
     }
 
-    private func render(_ surface: String) throws -> Console {
+    private func render(_ surface: String) async throws -> Console {
         let app = try XCTUnwrap(Bundle.main.executableURL, "the test host has no executable")
         let process = Process()
         process.executableURL = app
@@ -40,14 +40,14 @@ final class RenderConsoleTests: XCTestCase {
         process.standardError = err
         try process.run()
 
-        // Drained while the child runs, so a chatty render cannot fill a pipe and stall itself.
-        var outData = Data()
-        var errData = Data()
-        let drained = DispatchGroup()
-        DispatchQueue.global().async(group: drained) { outData = out.fileHandleForReading.readDataToEndOfFile() }
-        DispatchQueue.global().async(group: drained) { errData = err.fileHandleForReading.readDataToEndOfFile() }
+        // Drained while the child runs, so a chatty render cannot fill a pipe and stall itself:
+        // stderr on a detached task that hands its bytes back as a value (no shared mutable capture),
+        // stdout here. Each read ends when the child closes its end, at exit.
+        let errHandle = err.fileHandleForReading
+        let errRead = Task.detached { errHandle.readDataToEndOfFile() }
+        let outData = out.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        drained.wait()
+        let errData = await errRead.value
 
         return Console(
             status: process.terminationStatus,
@@ -57,9 +57,9 @@ final class RenderConsoleTests: XCTestCase {
     }
 
     /// The item's line: a render that succeeds says nothing, on either stream.
-    func test_a_render_writes_nothing_to_the_console() throws {
+    func test_a_render_writes_nothing_to_the_console() async throws {
         for surface in RenderHarness.Surface.allCases {
-            let console = try render(surface.rawValue)
+            let console = try await render(surface.rawValue)
             XCTAssertEqual(console.status, 0, "\(surface.rawValue) did not render: \(console.stderr)")
             XCTAssertEqual(console.stdout, "", "\(surface.rawValue) wrote to stdout")
             XCTAssertEqual(console.stderr, "", "\(surface.rawValue) wrote to stderr")
@@ -68,8 +68,8 @@ final class RenderConsoleTests: XCTestCase {
 
     /// The other half, which is also what proves the instrument can see a stream at all: a render
     /// that cannot be answered still says why, on stderr, and exits non-zero.
-    func test_a_refused_render_still_says_why() throws {
-        let console = try render("not-a-surface")
+    func test_a_refused_render_still_says_why() async throws {
+        let console = try await render("not-a-surface")
         XCTAssertEqual(console.status, 1)
         XCTAssertEqual(console.stdout, "")
         XCTAssertTrue(console.stderr.contains("no surface named 'not-a-surface'"), console.stderr)
