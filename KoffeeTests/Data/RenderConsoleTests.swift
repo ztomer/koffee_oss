@@ -27,7 +27,11 @@ final class RenderConsoleTests: XCTestCase {
             // The PNG is the subject of the other harness tests, not this one: nothing reaches disk.
             "KOFFEE_RENDER_OUT": "/dev/null",
             "HOME": NSHomeDirectory(),
-            "PATH": "/usr/bin:/bin"
+            "PATH": "/usr/bin:/bin",
+            // Under the gate's `-enableCodeCoverage YES` the child is instrumented and, at exit,
+            // writes `default.profraw` into its working directory - `/`, read-only - and says so on
+            // stderr. Its counters are not this test's subject: /dev/null takes them, writes nothing.
+            "LLVM_PROFILE_FILE": "/dev/null"
         ]
         process.standardInput = FileHandle.nullDevice
         let out = Pipe()
