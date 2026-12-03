@@ -5,6 +5,7 @@ import Foundation
 import LiquidContainer
 import UserNotifications
 import GRDB
+import os
 
 extension Notification.Name {
     static let addDose = Notification.Name("addDose")
@@ -32,15 +33,17 @@ func debugLog(_ msg: String) {
         }
     }
 
-    // The console echo, without `print`. The log file is the point of this
-    // function; stdout was a second, unlabelled copy of the same line, and it
-    // is what made a bare print look unavoidable here (G3). stderr keeps a live
-    // tail for `log stream` without a second spelling of "write this line out"
-    // that the G3 gate has to allow-list. The wording avoids the literal call
-    // spelling on purpose: the gate is a plain grep, so a comment that quotes it
-    // goes RED. Annoying, and the safe direction to fail in.
-    FileHandle.standardError.write(Data((msg + "\n").utf8))
+    // The live copy goes to unified logging at debug level, not to a console stream. It used to be
+    // echoed on stderr, which put the app's whole trace (`caffeineAtBedtime = ...`, about forty
+    // lines a surface) into every render's console, where a script expects only a refusal to speak
+    // (KO.RENDERSTDOUT, RenderConsoleTests). Debug level is not persisted and costs nothing until a
+    // reader asks: `log stream --level debug --predicate 'subsystem == "com.koffee.Koffee"'`.
+    debugLogger.debug("\(msg, privacy: .public)")
 }
+
+/// The app's unified-logging channel for `debugLog`. Named by the bundle identifier the app ships
+/// under rather than read from `Bundle.main`, so the predicate above holds under the test host too.
+let debugLogger = Logger(subsystem: "com.koffee.Koffee", category: "debug")
 
 func clearDebugLog() {
     try? FileManager.default.removeItem(at: debugLogURL)
