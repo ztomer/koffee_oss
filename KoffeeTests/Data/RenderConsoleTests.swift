@@ -56,14 +56,20 @@ final class RenderConsoleTests: XCTestCase {
         )
     }
 
-    /// The item's line: a render that succeeds says nothing, on either stream.
-    func test_a_render_writes_nothing_to_the_console() async throws {
+    /// The item's line: a render that succeeds says nothing, on either stream, and leaves the trace file
+    /// the user's own app keeps alone (KO.DEBUGLOGDISK).
+    func test_a_render_writes_nothing_to_the_console_or_the_trace_file() async throws {
+        let before = try? FileManager.default.attributesOfItem(atPath: "/tmp/koffee.log")[.size] as? Int
         for surface in RenderHarness.Surface.allCases {
             let console = try await render(surface.rawValue)
             XCTAssertEqual(console.status, 0, "\(surface.rawValue) did not render: \(console.stderr)")
             XCTAssertEqual(console.stdout, "", "\(surface.rawValue) wrote to stdout")
             XCTAssertEqual(console.stderr, "", "\(surface.rawValue) wrote to stderr")
         }
+        // Read past the old end, and for a render's own line: a live Koffee may be writing there too.
+        let trace = FileManager.default.contents(atPath: "/tmp/koffee.log") ?? Data()
+        let added = String(bytes: trace.dropFirst(before ?? 0), encoding: .utf8) ?? ""
+        XCTAssertFalse(added.contains("koffee-render: wrote"), "a render appended to the app's trace file")
     }
 
     /// The other half, which is also what proves the instrument can see a stream at all: a render

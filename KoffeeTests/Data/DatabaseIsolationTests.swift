@@ -50,6 +50,15 @@ final class DatabaseIsolationTests: XCTestCase {
         XCTAssertTrue(DatabaseManager.isTestingProcess)
     }
 
+    /// The trace file is the app's too, at one path for the whole machine: a test's trace goes to the
+    /// system log only (KO.DEBUGLOGDISK).
+    func test_this_test_process_leaves_the_apps_trace_file_alone() {
+        let marker = "trace from a test \(UUID().uuidString)"
+        debugLog(marker)
+        let trace = FileManager.default.contents(atPath: "/tmp/koffee.log") ?? Data()
+        XCTAssertNil(trace.range(of: Data(marker.utf8)), "a test appended to the app's trace file")
+    }
+
     /// And the scratch store has to be a working store, or the fix trades a data-loss bug for a
     /// broken suite: `AppState+DailyPlan`'s `dbWrite` and `BeverageManager` both call
     /// `DatabaseManager.shared.queue()`, which traps unless `open()` ran.

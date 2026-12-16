@@ -6,6 +6,10 @@ commit changed.
 
 ## Unreleased
 
+**Test runs and renders no longer write to the app's log.** Every test and every offscreen render
+used to add lines to `/tmp/koffee.log`, the file Koffee itself logs to. They write nothing there now;
+the app still logs to it as before.
+
 **The UI has an offscreen capture the push judges.** `tools/capture_ui.sh`, declared as
 `GOH_CAPTURE` in `.gatesrc`, builds the app and draws every `RenderHarness` surface (dashboard,
 notifications, menu bar) from a fixture into a PNG, never onto the screen; goh's pre-push check

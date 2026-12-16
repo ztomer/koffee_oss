@@ -13,23 +13,20 @@ extension Notification.Name {
     static let takeNext = Notification.Name("takeNext")
 }
 
-let debugLogURL = URL(fileURLWithPath: "/tmp/koffee.log")
+/// The app's trace file, or nil where there must be none: a test host and a render write nothing
+/// outside their own scratch (KO.DEBUGLOGDISK). Both used to append to this file, which every run on
+/// the machine shares with the user's own app.
+let debugLogURL: URL? = DatabaseManager.usesScratchDatabase ? nil : URL(fileURLWithPath: "/tmp/koffee.log")
 
 func debugLog(_ msg: String) {
-    let timestamp = ISO8601DateFormatter().string(from: Date())
-    let logLine = "[\(timestamp)] \(msg)\n"
-
-    if FileManager.default.fileExists(atPath: debugLogURL.path) {
+    if let debugLogURL {
+        let line = Data("[\(ISO8601DateFormatter().string(from: Date()))] \(msg)\n".utf8)
         if let handle = try? FileHandle(forWritingTo: debugLogURL) {
             handle.seekToEndOfFile()
-            if let data = logLine.data(using: .utf8) {
-                handle.write(data)
-            }
+            handle.write(line)
             try? handle.close()
-        }
-    } else {
-        if let data = logLine.data(using: .utf8) {
-            try? data.write(to: debugLogURL)
+        } else {
+            try? line.write(to: debugLogURL)
         }
     }
 
@@ -44,10 +41,6 @@ func debugLog(_ msg: String) {
 /// The app's unified-logging channel for `debugLog`. Named by the bundle identifier the app ships
 /// under rather than read from `Bundle.main`, so the predicate above holds under the test host too.
 let debugLogger = Logger(subsystem: "com.koffee.Koffee", category: "debug")
-
-func clearDebugLog() {
-    try? FileManager.default.removeItem(at: debugLogURL)
-}
 
 class KoffeeWindow: NSWindow {
     var physicsEngine: LiquidPhysicsEngine?
