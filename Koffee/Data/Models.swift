@@ -65,16 +65,17 @@ func projectBedtimeCaffeine(
 func calculateOptimalFocusWindow(
     doses: [(Date, Double)],
     threshold: Double = 50.0,
-    from dayStart: Date = .distantPast
+    from dayStart: Date = .distantPast,
+    metabolism: MetabolismRate = .medium
 ) -> FocusWindow? {
     guard let firstDose = doses.filter({ $0.0 >= dayStart }).min(by: { $0.0 < $1.0 }) else { return nil }
 
     let peakTime = firstDose.0.addingTimeInterval(3600)
-    let peakLevel = calculateCaffeineLevel(doses: doses, at: peakTime)
+    let peakLevel = calculateCaffeineLevel(doses: doses, at: peakTime, metabolism: metabolism)
 
     var windowEnd = firstDose.0.addingTimeInterval(3600 * 4)
 
-    while calculateCaffeineLevel(doses: doses, at: windowEnd) > threshold {
+    while calculateCaffeineLevel(doses: doses, at: windowEnd, metabolism: metabolism) > threshold {
         windowEnd = windowEnd.addingTimeInterval(1800)
         if windowEnd.timeIntervalSince(firstDose.0) > 3600 * 12 {
             break

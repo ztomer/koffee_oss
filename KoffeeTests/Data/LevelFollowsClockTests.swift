@@ -234,6 +234,22 @@ final class LevelFollowsClockTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(chart.focusWindow).start, try at(11))
     }
 
+    func test_a_slow_metabolism_keeps_the_focus_window_open_longer() throws {
+        let cup = [(try at(8), 120.0)]
+        let window = { (rate: MetabolismRate) in
+            try XCTUnwrap(calculateOptimalFocusWindow(doses: cup, metabolism: rate))
+        }
+        XCTAssertLessThan(try window(.fast).end, try window(.medium).end)
+        XCTAssertLessThan(try window(.medium).end, try window(.slow).end)
+        XCTAssertLessThan(try window(.fast).peakLevel, try window(.slow).peakLevel)
+
+        let chart = CaffeineTimelineChart(
+            doses: [Dose(time: try at(8), amount: 120)],
+            wakeTime: try at(7), sleepTime: try at(23), safeLimit: 50, metabolism: .slow
+        )
+        XCTAssertEqual(chart.focusWindow?.end, try window(.slow).end)
+    }
+
     // MARK: - No faster than the figure
 
     func test_the_alarm_is_set_for_the_moment_the_shown_figure_changes() async throws {

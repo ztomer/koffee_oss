@@ -29,7 +29,8 @@ struct CaffeineTimelineChart: View {
     var focusWindow: FocusWindow? {
         let bedtimeBefore = DateHelper.calendar.date(byAdding: .day, value: -1, to: sleepTime) ?? .distantPast
         return calculateOptimalFocusWindow(
-            doses: doseTuples, threshold: 50, from: max(DateHelper.startOfDay(for: wakeTime), bedtimeBefore)
+            doses: doseTuples, threshold: 50, from: max(DateHelper.startOfDay(for: wakeTime), bedtimeBefore),
+            metabolism: metabolism
         )
     }
 
