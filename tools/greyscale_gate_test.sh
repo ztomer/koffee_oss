@@ -12,8 +12,14 @@
 #   tools/greyscale_gate_test.sh
 set -uo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/koffee-greyscale-calibration.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -27,60 +33,37 @@ cp -R "$root/LiquidContainer/Sources" "$work/LiquidContainer/Sources"
 # with the colour turned off could not tell "over 50 mg" from "under 50 mg".
 target="$work/Koffee/UI/UnifiedChartView.swift"
 if ! grep -q 'bedtimeCaffeine > 50 ? .red : .green' "$target"; then
-	printf 'FAIL: the calibration could not find the plant site in %s -- the checker would be\n' "$target" >&2
-	printf '  calibrated against a line that has moved, and a calibration that cannot plant is a\n' >&2
-	printf '  calibration that proves nothing.\n' >&2
-	exit 1
+	die "the calibration could not find its plant site in $target: the line has moved, and a calibration that cannot plant proves nothing"
 fi
-
-failures=0
-check_red() {
-	local label="$1"
-	local output
-	output="$(bash "$here/greyscale_gate.sh" --root "$work" 2>&1)"
-	local status=$?
-	if [ "$status" -eq 0 ]; then
-		printf 'FAIL: %s: the checker passed a tree that carries a distinction that fails in greyscale\n' "$label" >&2
-		printf '%s\n' "$output" >&2
-		failures=$((failures + 1))
-		return
-	fi
-	# The verdict is read by its MESSAGE: the file, the two states and the reason.
-	local missing=""
-	case "$output" in
-	*"UnifiedChartView.swift"*) ;;
-	*) missing="$missing the-file" ;;
-	esac
-	case "$output" in
-	*".orange"*) ;;
-	*) missing="$missing the-colours" ;;
-	esac
-	case "$output" in
-	*"L* apart"*) ;;
-	*) missing="$missing the-reason" ;;
-	esac
-	if [ -n "$missing" ]; then
-		printf 'FAIL: %s: the checker went red without saying%s:\n' "$label" "$missing" >&2
-		printf '%s\n' "$output" >&2
-		failures=$((failures + 1))
-		return
-	fi
-	printf 'ok: %s: the checker went red and named the distinction\n' "$label"
-}
 
 # The unplanted tree must be green, or the checker is red for a reason of its own.
-if ! bash "$here/greyscale_gate.sh" --root "$work" >/dev/null 2>&1; then
-	printf 'FAIL: the unplanted tree is already red -- the check cannot be calibrated on it\n' >&2
-	bash "$here/greyscale_gate.sh" --root "$work" || true
-	exit 1
-fi
-printf 'ok: the unplanted tree is green\n'
+test_the_unplanted_tree_is_green() {
+	local output
+	# spawn-ok(SP5 subject=test_the_unplanted_tree_is_green): the gate script is what this calibrates.
+	if ! output="$(bash "$here/greyscale_gate.sh" --root "$work" 2>&1)"; then
+		printf '%s\n' "$output" >&2
+		die "the unplanted tree is already red -- the check cannot be calibrated on it"
+	fi
+	ok "the unplanted tree is green"
+}
 
-sed -i '' 's/bedtimeCaffeine > 50 ? .red : .green/bedtimeCaffeine > 50 ? .orange : .green/' "$target"
-check_red "the planted distinction"
+# The verdict is read by its MESSAGE: the file, the two states and the reason.
+test_a_distinction_in_hue_alone_is_red_and_named() {
+	local output said
+	sed -i '' 's/bedtimeCaffeine > 50 ? .red : .green/bedtimeCaffeine > 50 ? .orange : .green/' "$target"
+	# spawn-ok(SP5 subject=test_a_distinction_in_hue_alone_is_red_and_named): the gate script is what this calibrates.
+	if output="$(bash "$here/greyscale_gate.sh" --root "$work" 2>&1)"; then
+		printf '%s\n' "$output" >&2
+		die "the checker passed a tree that carries a distinction that fails in greyscale"
+	fi
+	for said in UnifiedChartView.swift .orange 'L* apart'; do
+		if [[ "$output" != *"$said"* ]]; then
+			printf '%s\n' "$output" >&2
+			die "the checker went red without saying '$said'"
+		fi
+	done
+	ok "the greyscale check can fail, and it names the distinction"
+}
 
-if [ "$failures" -ne 0 ]; then
-	printf 'FAIL: %s calibration check(s) failed\n' "$failures" >&2
-	exit 1
-fi
-printf 'ok: the greyscale check can fail, and it fails by name\n'
+test_the_unplanted_tree_is_green
+test_a_distinction_in_hue_alone_is_red_and_named

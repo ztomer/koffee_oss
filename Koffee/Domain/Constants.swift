@@ -1,18 +1,8 @@
 import Foundation
 
 // MARK: - Time Constants
-enum TimeConstants {
-    static let secondsPerMinute: TimeInterval = 60
-    static let halfHourSeconds: TimeInterval = 1800
-    static let secondsPerHour: TimeInterval = 3600
-    static let twoHourSeconds: TimeInterval = 7200
 
-    static let defaultWakeHour: Int = 7
-    static let defaultSleepHour: Int = 23
-
-}
-
-// K5. `MathConstants` (halfLifeDecayFactor, recoveryPenalty, lTheanineRatio,
+// `MathConstants` (halfLifeDecayFactor, recoveryPenalty, lTheanineRatio,
 // deepSleepMinimumMinutes, sleepScoreThreshold, lowSleepScoreThreshold) and
 // `PKEngineeringConstants` (michaelisConstantKm, maxEliminationRateVmax) both
 // stood here with zero readers between them. They are deleted rather than
@@ -46,7 +36,7 @@ enum CaffeineConstants {
     /// The adult daily ceiling, mg. EFSA 2015: single doses up to 200 mg and a
     /// daily total up to 400 mg for healthy adults. This is a POPULATION safety
     /// limit, so nothing in this app may raise it -- not a sensitivity setting,
-    /// not a weight, not a declared habit (roadmap K1).
+    /// not a weight, not a declared habit.
     static let dailyCeilingMg: Double = 400
 
     /// The level at which the app calls the day caffeine-free, in mg.
@@ -61,8 +51,6 @@ enum CaffeineConstants {
     /// Declared once: the derivation and the copy read this, so the forecast's meaning
     /// cannot drift between them.
     static let caffeineFreeThresholdMg: Double = 1.0
-
-    static let caffeineCompoundUuid: String = "caffeine"
 }
 
 // MARK: - Compound Helpers

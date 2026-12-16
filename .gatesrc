@@ -4,11 +4,8 @@ GOH_MAX_LINES=500                 # file-length cap; unset disables the check
 # GOH_ALLOW='<glyph>'                          # extra permitted characters (keep minimal)
 # GOH_LINE_EXCLUDE=''                  # nothing vendored/generated: LiquidContainer is first-party (in-repo SPM package, no upstream)
 # GOH_PY_COV_MIN=95
-# Swift coverage (G1), measured 2026-10-15: Koffee.app is 40.63% (3205/7889
-# lines). The global floor is that number, and PER-TARGET floors aim it at the
-# app -- AppAuth, GRDB, KeychainAccess and LiquidContainer are third-party and
-# report 0%, which would otherwise drag a whole-tree total to ~14% and make the
-# gate a statement about dependencies rather than about Koffee.
+# Swift coverage: the floor is per target (tools/coverage_floors.jsonc) and aims at the app. The
+# packages it links are in the same report, so a whole-tree total would say more about them.
 GOH_SWIFT_COV_MIN=40
 GOH_SWIFT_COV_FLOORS="$PWD/tools/coverage_floors.jsonc"
 GOH_SWIFT_MODE=xcode              # Koffee app + test bundle via xcodebuild
@@ -16,30 +13,34 @@ GOH_SWIFT_SCHEME=KoffeeTests
 GOH_SWIFT_PROJECT=Koffee.xcodeproj
 # GOH_MAX_SCRATCH_GB=25           # disk-hygiene ceiling (full runs only)
 
-# Every scanner's floor (goh v0.27.0, docs/config.md): a full-scope scan that
-# reads less than this has lost its subject and is red, not clean. Nine tenths
-# of what each read on 2026-10-14 (the house rule); lower one with the tree in
-# the same commit, never to absorb a scan that went blind.
-GOH_EMOJI_MIN_FILES=126             # read 140
-GOH_CONFLICT_MARKERS_MIN_FILES=126  # read 141
-GOH_FILE_LENGTH_MIN_FILES=99        # read 111
-GOH_SECRETS_MIN_FILES=126           # read 140
-GOH_SHELL_LINT_MIN_FILES=7          # read 8
-GOH_EARLY_EXIT_PIPE_MIN_FILES=11    # read 13
-GOH_DEAD_AFTER_EXEC_MIN_FILES=11    # read 13
-GOH_BARE_HOOK_INDEX_MIN_FILES=11    # read 13
-GOH_BARE_PYTHON_MIN_FILES=5         # read 6
-GOH_UNREAPED_SPAWN_MIN_FILES=1      # read 2
-GOH_TAP_WRITES_MIN_FILES=14         # read 16 (2026-10-19)
-GOH_DEAD_PORT_MIN_FILES=54              # read 61 (2026-11-16, GOH.FLOORREQ)
-GOH_BARE_OPEN_MIN_FILES=16              # read 18 (2026-11-15, GOH.FLOORREQ)
-GOH_BUSY_LOOP_MIN_FILES=16              # read 18 (2026-11-15, GOH.FLOORREQ)
-GOH_GIT_DEADLINE_MIN_FILES=16           # read 18 (2026-11-15, GOH.FLOORREQ)
-GOH_INSTALLED_VERSION_MIN_FILES=5       # read 6 (2026-11-15, GOH.FLOORREQ)
-GOH_MKTEMP_PORTABLE_MIN_FILES=16        # read 18 (2026-11-15, GOH.FLOORREQ)
-GOH_PLURAL_HEDGE_MIN_FILES=133          # read 148 (2026-11-15, GOH.FLOORREQ)
-GOH_LOCALE_PREFIX_MIN_FILES=16          # read 18
-GOH_RELEASE_QUIET_MIN_FILES=1           # read 2 (2026-11-30, CIP.KOFFEEOSS: tools/ship_release*.sh)
+# Every scanner's floor: a full-scope scan that reads less than this has lost its subject and is
+# red, not clean. Nine tenths of what each read on 2026-12-15; lower one with the tree in the same
+# commit, never to absorb a scan that went blind.
+GOH_BARE_HOOK_INDEX_MIN_FILES=14        # read 16
+GOH_BARE_OPEN_MIN_FILES=14              # read 16
+GOH_BARE_PYTHON_MIN_FILES=5             # read 6
+GOH_BUSY_LOOP_MIN_FILES=14              # read 16
+GOH_CONFLICT_MARKERS_MIN_FILES=122      # read 136
+GOH_DEAD_AFTER_EXEC_MIN_FILES=14        # read 16
+GOH_DEAD_PORT_MIN_FILES=32              # read 36
+GOH_EARLY_EXIT_PIPE_MIN_FILES=14        # read 16
+GOH_EMOJI_MIN_FILES=122                 # read 136
+GOH_FILE_LENGTH_MIN_FILES=101           # read 113
+GOH_GIT_DEADLINE_MIN_FILES=14           # read 16
+GOH_INSTALLED_VERSION_MIN_FILES=4       # read 5 (goh installed-version)
+GOH_LIVE_REGION_MIN_FILES=9             # read 11
+GOH_LOCALE_PREFIX_MIN_FILES=14          # read 16
+GOH_MD_LINKS_MIN_LINKS=7                # read 8
+GOH_MKTEMP_PORTABLE_MIN_FILES=14        # read 16
+GOH_PLURAL_HEDGE_MIN_FILES=106          # read 118
+GOH_RELEASE_QUIET_MIN_FILES=1           # read 2
+GOH_SECRETS_MIN_FILES=122               # read 136
+GOH_SHELL_LINT_MIN_FILES=9              # read 11
+GOH_SH_VALUES_MIN_FILES=14              # read 16
+GOH_SPAWN_RULES_MIN_FILES=91            # read 102
+GOH_TAP_WRITES_MIN_FILES=16             # read 18
+GOH_TEST_SUBJECTS_MIN_FILES=31          # read 35
+GOH_UNREAPED_SPAWN_MIN_FILES=4          # read 5
 
 # The release version lives in ONE place: project.yml's MARKETING_VERSION, which
 # becomes the bundle's CFBundleShortVersionString. The pre-push tag check reads
@@ -72,4 +73,3 @@ GOH_SHIP_CHANGELOG=cut
 # default 300 s on a cold build cache; tools/capture_ui_test.sh calibrates it.
 GOH_CAPTURE='tools/capture_ui.sh'
 GOH_CAPTURE_TIMEOUT=600
-GOH_LIVE_REGION_MIN_FILES=16            # GOH.LIVEREDRAWGATE canary 2026-12-03 (EST.LIVEREGIONFLOORS)

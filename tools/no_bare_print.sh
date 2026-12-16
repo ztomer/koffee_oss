@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# No bare print in the app target (roadmap G3).
+# No bare print in the app target.
 #
 # The app already writes a labelled, timestamped log through debugLog()
 # (Koffee/App/main.swift -> /tmp/koffee.log), and every caller in Koffee/ that
@@ -16,13 +16,19 @@
 # mentions it goes red instead: mildly annoying, and the safe direction to fail
 # in, because this check's whole job is to notice a print that came back.
 set -uo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
-hits="$(grep -rn 'print(' "$root/Koffee" --include='*.swift' 2>/dev/null || true)"
-if [ -n "$hits" ]; then
-    printf 'FAIL: a bare print in the app target -- route it through debugLog()\n' >&2
-    printf '%s\n' "$hits" | sed 's/^/  /' >&2
+[ -d "$root/Koffee" ] || die "no app sources at $root/Koffee: nothing was checked"
+if hits="$(grep -rn 'print(' "$root/Koffee" --include='*.swift')"; then
+    err "a bare print in the app target -- route it through debugLog()"
+    printf '  %s\n' "${hits//$'\n'/$'\n'  }" >&2
     exit 1
 fi
-printf 'ok: no bare print in Koffee/ -- every trace goes through debugLog()\n'
+ok "no bare print in Koffee/ -- every trace goes through debugLog()"

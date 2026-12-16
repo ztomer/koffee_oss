@@ -15,32 +15,26 @@
 # the wrong reason is not the gate under test.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
 gate="$here/arch_gate.sh"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
-
-if [ ! -f "$GOH/tui/lib.sh" ]; then
-	printf '✗ arch gate calibration: no gates_of_heck TUI at %s -- clone gates_of_heck there, or set GOH_DIR\n' "$GOH" >&2
-	exit 2
-fi
-# shellcheck disable=SC1091
-source "$GOH/tui/lib.sh"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
 require_commands clang lipo
 
 info "arch gate calibration: the checker must be able to fail"
 
-declared="$(awk '
-	/^[[:space:]]*ARCHS[[:space:]]*:/ {
-		value = $0
-		sub(/^[^:]*:[[:space:]]*/, "", value)
-		gsub(/["\047]/, "", value)
-		gsub(/[[:space:]]+/, " ", value)
-		gsub(/^ | $/, "", value)
-		if (value != "") { print value; exit }
-	}
-' "$root/project.yml")"
+declared=""
+while IFS= read -r line; do
+	[[ "$line" =~ ^[[:space:]]*ARCHS[[:space:]]*:[[:space:]]*(.*)$ ]] || continue
+	declared="${BASH_REMATCH[1]//[\"\']/}"
+	break
+done <"$root/project.yml"
 
 if [ -z "$declared" ]; then
 	die "project.yml declares no ARCHS -- nothing to calibrate against"
@@ -69,15 +63,13 @@ lipo -create "$work/supported" "$work/unsupported" -output "$work/universal"
 
 # A project file with no ARCHS at all: the declaration the gate cannot read.
 printf 'name: Koffee\nsettings:\n  base:\n    PRODUCT_NAME: Koffee\n' >"$work/no-archs.yml"
+printf 'a:\n  ARCHS: "arm64"\nb:\n  ARCHS: "arm64 x86_64"\n' >"$work/two-archs.yml"
 
 failures=0
 
-# Runs the gate, keeps its output, and returns its exit code.
+# Runs the gate and keeps its output; its exit code is the result.
 run_gate() {
-	local out rc=0
-	out="$(bash "$gate" --project "$root/project.yml" "$@" 2>&1)" || rc=$?
-	printf '%s' "$out" >"$work/gate-output.txt"
-	return "$rc"
+	bash "$gate" --project "$root/project.yml" "$@" >"$work/gate-output.txt" 2>&1
 }
 
 expect_pass() {
@@ -115,16 +107,9 @@ expect_fail "a binary built for an undeclared architecture" "$unsupported" --bin
 expect_fail "a universal binary with the slice that came back" "$unsupported" --binary "$work/universal"
 expect_fail "a binary that is not there" "no binary" --binary "$work/not-built"
 
-# Fail closed: a declaration the gate cannot read is red, never a pass.
-if bash "$gate" --project "$work/no-archs.yml" --binary "$work/supported" >"$work/gate-output.txt" 2>&1; then
-	err "a project file with no ARCHS -- the gate PASSED a declaration it could not read"
-	failures=$((failures + 1))
-else
-	ok "a project file with no ARCHS -- the gate refused to pass a declaration it could not read"
-fi
+# Fail closed: a declaration the gate cannot read is red, never a pass. (The last --project wins.)
+expect_fail "a project file with no ARCHS" "declares no ARCHS" --project "$work/no-archs.yml" --binary "$work/supported"
+expect_fail "a project file whose ARCHS lines disagree" "more than one way" --project "$work/two-archs.yml" --binary "$work/supported"
 
-if [ "$failures" -gt 0 ]; then
-	die "$failures calibration case(s) behaved wrongly -- the arch gate is not trusted until they all hold"
-fi
-
+[ "$failures" -eq 0 ] || die "arch gate calibration: the gate is not trusted until every case holds; wrong: $failures"
 ok "the arch gate is calibrated: it passes the declared set and refuses everything else"

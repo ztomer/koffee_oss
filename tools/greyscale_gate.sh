@@ -24,33 +24,30 @@
 # resolved through the platform: a table of remembered RGB values is a table that rots.
 set -uo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
-# The gates checkout is not needed here: the check is this repo's own.
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
-# The toolchain: Xcode's, and through `xcrun`, because a swiftly toolchain on PATH shadows
-# it and cannot find the platform SDK (the same trap the house swift gate documents). The
-# compiler is invoked through `xcrun` for the same reason: the toolchain's `swiftc` on its own
-# cannot load the standard library for this target.
-swift_compile=""
-if command -v xcrun >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; then
-	swift_compile="xcrun swiftc"
-elif command -v swiftc >/dev/null 2>&1; then
-	swift_compile="swiftc"
-fi
-if [ -z "$swift_compile" ]; then
-	printf '✗ greyscale gate: no swiftc on this machine -- the check needs a Swift toolchain\n' >&2
-	exit 2
-fi
-
-build="$(mktemp -d "${TMPDIR:-/tmp}/koffee-greyscale.XXXXXX")"
-trap 'rm -rf "$build"' EXIT
-
-# shellcheck disable=SC2086
-if ! $swift_compile -o "$build/greyscale" "$here"/greyscale/*.swift; then
-	printf '✗ greyscale gate: the checker did not build\n' >&2
-	exit 2
+# The built checker is kept under .build, named for its sources: the calibration and the check run
+# one build, and an edited checker is a new name. Built aside and moved, so two runs cannot meet.
+#
+# Through `xcrun`, because a swiftly toolchain on PATH shadows Xcode's and cannot find the platform
+# SDK (the same trap the house swift gate documents).
+sources=("$here"/greyscale/*.swift)
+key="$(cat "${sources[@]}" | shasum)" || die "greyscale gate: the checker's sources could not be read" 2
+checker="$root/.build/greyscale/${key%% *}"
+if [ ! -x "$checker" ]; then
+	require_commands xcrun
+	mkdir -p "$root/.build/greyscale"
+	if ! xcrun swiftc -o "$checker.$$" "${sources[@]}" || ! mv "$checker.$$" "$checker"; then
+		rm -f "$checker.$$"
+		die "greyscale gate: the checker did not build" 2
+	fi
 fi
 
-"$build/greyscale" --root "$root" "$@"
-exit $?
+exec "$checker" --root "$root" "$@"

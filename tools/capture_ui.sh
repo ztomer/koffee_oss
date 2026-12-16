@@ -9,7 +9,7 @@
 # This is that command. It builds the app (the export carries no Koffee.xcodeproj: xcodegen makes
 # it) and runs it once per surface with KOFFEE_RENDER set, which draws the surface from an
 # in-memory fixture into a bitmap in a borderless window parked off screen and exits before the
-# application runs (Koffee/App/RenderHarness.swift, G4). Nothing reaches the display, and nothing
+# application runs (Koffee/App/RenderHarness.swift). Nothing reaches the display, and nothing
 # reads or writes the owner's database.
 #
 # The surfaces are READ from RenderHarness.Surface, not listed here: a surface added there is
@@ -19,21 +19,19 @@
 # calibration (tools/capture_ui_test.sh) drives the script's failure paths through it.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
-
-if [ ! -f "$GOH/tui/lib.sh" ]; then
-	printf 'capture: no gates_of_heck TUI at %s -- clone gates_of_heck there, or set GOH_DIR\n' "$GOH" >&2
-	exit 2
-fi
-# shellcheck disable=SC1091
-source "$GOH/tui/lib.sh"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
 out="${1:-${GOH_CAPTURE_OUT:-}}"
 [ -n "$out" ] || die "capture: no output directory (pass one, or set GOH_CAPTURE_OUT)"
 mkdir -p "$out"
-out="$(cd "$out" && pwd)"
+[[ "$out" = /* ]] || out="$PWD/$out"
 
 harness="$root/Koffee/App/RenderHarness.swift"
 surfaces="$(awk '
@@ -46,7 +44,7 @@ surfaces="$(awk '
 app="${KOFFEE_CAPTURE_APP:-}"
 if [ -z "$app" ]; then
 	require_commands xcodegen xcodebuild
-	# One build cache per machine, so the package checkouts (GRDB, AppAuth, ...) are fetched
+	# One build cache per machine, so the package checkout (GRDB) is fetched
 	# once rather than on every push; the export's own sources are what get compiled.
 	derived="${KOFFEE_CAPTURE_DERIVED:-${XDG_CACHE_HOME:-$HOME/Library/Caches}/koffee-capture/DerivedData}"
 	step "capture: building Koffee (Debug) into $derived"

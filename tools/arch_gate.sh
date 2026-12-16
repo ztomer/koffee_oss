@@ -20,16 +20,14 @@
 # pass because the checker could not read its subject.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
-
-if [ ! -f "$GOH/tui/lib.sh" ]; then
-	printf '✗ arch gate: no gates_of_heck TUI at %s -- clone gates_of_heck there, or set GOH_DIR\n' "$GOH" >&2
-	exit 2
-fi
-# shellcheck disable=SC1091
-source "$GOH/tui/lib.sh"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+root="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 
 binary=""
 project="$root/project.yml"
@@ -58,90 +56,28 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-# Normalize an architecture list to a sorted, space-separated set. "arm64 arm64" and
-# "arm64" are the same set; "x86_64 arm64" and "arm64 x86_64" are the same set too, and
-# lipo prints them in either order depending on how the fat file was made.
-normalize_archs() {
-	printf '%s\n' "$1" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ' | sed 's/ *$//' || true
-}
-
-# The DECLARED supported set: project.yml's ARCHS.
-#
-# Every ARCHS line in the file must agree. Two that do not is an ambiguous declaration,
-# and an ambiguous declaration is red rather than a guess.
-declared_archs() {
-	local file="$1" values unique count
-	if [ ! -f "$file" ]; then
-		err "no project file at $file"
-		return 1
-	fi
-	values="$(awk '
-		/^[[:space:]]*ARCHS[[:space:]]*:/ {
-			value = $0
-			sub(/^[^:]*:[[:space:]]*/, "", value)
-			gsub(/["\047]/, "", value)
-			gsub(/[[:space:]]+/, " ", value)
-			gsub(/^ | $/, "", value)
-			if (value != "") print value
-		}
-	' "$file")"
-	if [ -z "$values" ]; then
-		err "$file declares no ARCHS -- there is no supported set to check against"
-		return 1
-	fi
-	unique="$(printf '%s\n' "$values" | sort -u)"
-	count="$(printf '%s\n' "$unique" | grep -c . || true)"
-	if [ "$count" -gt 1 ]; then
-		err "$file declares ARCHS more than one way, and they disagree:"
-		printf '%s\n' "$unique" | sed 's/^/  /' >&2
-		return 1
-	fi
-	normalize_archs "$unique"
-}
-
-# The architectures actually IN a binary. lipo is the reader that knows about fat files;
-# `file` would only ever see the outer header.
-built_archs() {
-	local file="$1" archs
-	if [ ! -f "$file" ]; then
-		err "no binary at $file"
-		return 1
-	fi
-	if ! archs="$(lipo -archs "$file" 2>/dev/null)"; then
-		err "lipo cannot read $file as a Mach-O"
-		return 1
-	fi
-	if [ -z "$(normalize_archs "$archs")" ]; then
-		err "$file reports no architectures"
-		return 1
-	fi
-	normalize_archs "$archs"
-}
-
-# Every Mach-O the app ships: the executable, plus anything embedded in the bundle.
-# A dynamic framework with its own slice is shipped code too.
-bundle_binaries() {
-	local bundle="$1" found=""
-	[ -d "$bundle/Contents/Frameworks" ] || return 0
-	for candidate in "$bundle"/Contents/Frameworks/*/Contents/MacOS/*; do
-		[ -f "$candidate" ] || continue
-		found="$found $candidate"
-	done
-	printf '%s' "$found"
-}
-
 info "arch gate: the shipped architectures against the declared ones"
 
-declared="$(declared_archs "$project")" || die "the supported set is unreadable -- refusing to pass a check that read nothing"
-[ -n "$declared" ] || die "the supported set is empty -- refusing to pass a check that read nothing"
+# The DECLARED supported set: project.yml's ARCHS. Every ARCHS line in the file must agree: two that
+# do not are an ambiguous declaration, and that is red rather than a guess.
+[ -f "$project" ] || die "no project file at $project"
+declared=""
+while IFS= read -r line; do
+	[[ "$line" =~ ^[[:space:]]*ARCHS[[:space:]]*:(.*)$ ]] || continue
+	read -ra archs <<<"${BASH_REMATCH[1]//[\"\']/}"
+	[ "${#archs[@]}" -gt 0 ] || continue
+	[ -z "$declared" ] || [ "$declared" = "${archs[*]}" ] \
+		|| die "$project declares ARCHS more than one way: '$declared' and '${archs[*]}'"
+	declared="${archs[*]}"
+done <"$project"
+[ -n "$declared" ] || die "$project declares no ARCHS -- there is no supported set to check against"
 step "declared (ARCHS in $project): $declared"
 
 if [ -n "$binary" ]; then
-	targets="$binary"
+	targets=("$binary")
 else
 	command -v xcodegen >/dev/null || {
-		printf '✗ arch gate: xcodegen not found: the gate builds the project it checks (brew install xcodegen)\n' >&2
-		exit 2
+		die "arch gate: xcodegen not found: the gate builds the project it checks (brew install xcodegen)" 2
 	}
 	if [ ! -d "$root/Koffee.xcodeproj" ]; then
 		step "generating Koffee.xcodeproj from project.yml"
@@ -157,37 +93,40 @@ else
 		die "there is no binary to check the architectures of"
 	fi
 	bundle="$derived/Build/Products/Release/Koffee.app"
-	targets="$bundle/Contents/MacOS/Koffee $(bundle_binaries "$bundle")"
+	# Every Mach-O the app ships: the executable, plus anything embedded in the bundle. A dynamic
+	# framework with its own slice is shipped code too.
+	shopt -s nullglob
+	targets=("$bundle/Contents/MacOS/Koffee" "$bundle"/Contents/Frameworks/*/Contents/MacOS/*)
 fi
 
+# The architectures actually IN each binary. lipo is the reader that knows about fat files; `file`
+# would only ever see the outer header.
 failures=0
-for target in $targets; do
-	archs="$(built_archs "$target")" || {
-		err "$target could not be read"
+for target in "${targets[@]}"; do
+	name="${target##*/}"
+	if [ ! -f "$target" ]; then
+		err "no binary at $target"
 		failures=$((failures + 1))
 		continue
-	}
-	step "$(basename "$target"): $archs"
+	fi
+	if ! built="$(lipo -archs "$target" 2>/dev/null)" || [ -z "${built// /}" ]; then
+		err "lipo cannot read the architectures of $target"
+		failures=$((failures + 1))
+		continue
+	fi
+	read -ra archs <<<"$built"
+	step "$name: ${archs[*]}"
 	# Any architecture the repo does not declare is a hard failure -- not a warning that
 	# builds anyway. The unsupported slice is the thing that shipped before.
-	unsupported=""
-	for arch in $archs; do
-		case " $declared " in
-		*" $arch "*) ;;
-		*) unsupported="$unsupported $arch" ;;
-		esac
+	unsupported=()
+	for arch in "${archs[@]}"; do
+		[[ " $declared " == *" $arch "* ]] || unsupported+=("$arch")
 	done
-	if [ -n "$unsupported" ]; then
-		unsupported_list="$(printf '%s' "$unsupported" | sed 's/^ //; s/ /, /g')"
-		err "$(basename "$target") ships architecture(s) this repo does not declare: $unsupported_list"
-		err "  declared (ARCHS in $project): $declared"
-		err "  built: $archs"
+	if [ "${#unsupported[@]}" -gt 0 ]; then
+		err "$name ships what this repo does not declare: ${unsupported[*]} (declared: $declared; built: ${archs[*]})"
 		failures=$((failures + 1))
 	fi
 done
 
-if [ "$failures" -gt 0 ]; then
-	die "$failures shipped binaries carry an architecture this repo does not declare -- macOS here is Apple silicon only"
-fi
-
+[ "$failures" -eq 0 ] || die "arch gate: macOS here is $declared only; shipped binaries refused: $failures"
 ok "every shipped binary is $declared -- the declared set, and nothing else"

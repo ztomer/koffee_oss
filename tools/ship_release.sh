@@ -28,10 +28,14 @@
 # SHIP_RELEASE_LAUNCH_CMD.
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOH="${GOH_DIR:-${GOH:-$HOME/Projects/gates_of_heck}}"
-# shellcheck source=/dev/null # goh's tui/lib.sh: outside this repo; gates_of_heck lints it
-source "$GOH/tui/lib.sh"
+here="${BASH_SOURCE[0]%/*}"; [[ "$here" = /* ]] || here="$PWD/$here"
+ROOT="${here%/*}"
+GOH="${GOH_DIR:-${GOH:-$HOME/.local/share/goh/root}}"
+# bash >= 5, never Apple's 3.2 (goh lib/bash5.sh): re-execs under one, or dies naming the fix.
+# shellcheck source=/dev/null
+. "$GOH/lib/bash5.sh" || exit; goh_bash5 "$@"
+# shellcheck source=/dev/null
+. "$GOH/tui/lib.sh"
 cd "$ROOT" || exit 1
 
 VERSION="${1:-}"
@@ -48,13 +52,21 @@ LAUNCH_CMD="${SHIP_RELEASE_LAUNCH_CMD:-open -g \"\$INSTALLED\"}"
 QUIT_CMD="${SHIP_RELEASE_QUIT_CMD:-pkill -x Koffee}"
 export SHIP_RELEASE_APP="$APP" GOH
 
-# The first `KEY: "value"` line's value (sed quits at it: no early-exit pipe).
-yml_value() { sed -n "/^ *$1: *\"/{s/^ *$1: *\"\\(.*\\)\"/\\1/p;q;}" project.yml; }
+# yml_value KEY NAME: sets NAME to the first `KEY: "value"` line's value in project.yml, or to nothing.
+yml_value() {
+    local line
+    printf -v "$2" ''
+    while IFS= read -r line; do
+        [[ "$line" =~ ^\ *$1:\ *\"(.*)\" ]] || continue
+        printf -v "$2" '%s' "${BASH_REMATCH[1]}"
+        return
+    done <project.yml
+}
 
 # ------------------------------------------------------------------ 1. refusals
 section "release v$VERSION"
-CURRENT="$(yml_value MARKETING_VERSION)"
-BUILD="$(yml_value CURRENT_PROJECT_VERSION)"
+yml_value MARKETING_VERSION CURRENT
+yml_value CURRENT_PROJECT_VERSION BUILD
 [ -n "$CURRENT" ] && [[ "$BUILD" =~ ^[0-9]+$ ]] || die "project.yml has no readable MARKETING_VERSION/CURRENT_PROJECT_VERSION"
 newest="$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
 { [ "$newest" = "$VERSION" ] && [ "$VERSION" != "$CURRENT" ]; } \
@@ -82,7 +94,10 @@ if [ -f CHANGELOG.md ]; then
 fi
 sed -i '' -e "s/^\\( *MARKETING_VERSION: *\\)\"$CURRENT\"/\\1\"$VERSION\"/" \
     -e "s/^\\( *CURRENT_PROJECT_VERSION: *\\)\"$BUILD\"/\\1\"$NEXT_BUILD\"/" project.yml
-[ "$(yml_value MARKETING_VERSION)" = "$VERSION" ] && [ "$(yml_value CURRENT_PROJECT_VERSION)" = "$NEXT_BUILD" ] \
+now_version="" now_build=""
+yml_value MARKETING_VERSION now_version
+yml_value CURRENT_PROJECT_VERSION now_build
+[ "$now_version" = "$VERSION" ] && [ "$now_build" = "$NEXT_BUILD" ] \
     || { git checkout -- project.yml CHANGELOG.md 2>/dev/null; die "the bump did not take in project.yml"; }
 released=(project.yml)
 [ ! -f CHANGELOG.md ] || released+=(CHANGELOG.md)

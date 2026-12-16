@@ -104,12 +104,12 @@ if failures.isEmpty {
     if let closest {
         margin = String(format: "the closest pair is %.1f L* apart (%@)", closest.0, closest.1)
     }
-    print("ok: \(painted.count) visual distinctions in \(sources.count) files survive greyscale; \(margin)")
+    print("✓ greyscale: \(painted.count) visual distinctions in \(sources.count) files survive greyscale; \(margin)")
     exit(0)
 }
 
 let broken = Set(failures.map { $0.file + "#" + $0.key })
-print("✗ greyscale: \(broken.count) visual distinction(s) do not survive greyscale:")
+print("✗ greyscale: visual distinctions that do not survive greyscale: \(broken.count)")
 for failure in failures {
     print("  \(failure.file):\(failure.line)")
     print("    states: \(failure.first) | \(failure.second)")
