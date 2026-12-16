@@ -6,6 +6,18 @@ commit changed.
 
 ## Unreleased
 
+**Reminders arrive.** The two switches in Notifications asked macOS for permission and scheduled nothing.
+"Enable Reminders" now gives one notification at your caffeine cutoff, every day, and one at each planned
+cup; "Tolerance Alerts" gives one when you have had caffeine four days in a row, once for each run of days.
+They move when your bedtime, your plan or the day's biggest dose does, and go when you turn the switch off.
+Koffee asks macOS for permission when it opens with a switch on. If you refuse, each switch says that nothing
+is arriving, with a button to the right page of System Settings.
+
+**The SCHEDULED list is what is scheduled.** It shows the cutoff as well as the cups, soonest first, and drops
+a cup whose time has passed. The morning greeting, which no switch offered, is gone.
+
+**A long run of caffeine days is counted in full.** The count stopped at 30.
+
 **The level is right for the time it is.** The menu bar, the toolbar and the tank were worked out only when
 you logged something, so a morning's level stayed up all day and yesterday's figures stayed after midnight.
 They now fall with the clock, and are right as soon as the Mac wakes. Koffee looks again when the number

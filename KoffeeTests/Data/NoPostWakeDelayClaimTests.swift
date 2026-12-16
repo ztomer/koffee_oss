@@ -36,8 +36,11 @@ final class NoPostWakeDelayClaimTests: XCTestCase {
     /// Every user-visible string reachable from this app's own code.
     private func renderedCopy() -> [(surface: String, text: String)] {
         var out: [(String, String)] = [
-            ("NotificationCopy.morningBody", NotificationCopy.morningBody),
-            ("NotificationCopy.morningTitle", NotificationCopy.morningTitle),
+            ("NotificationCopy.cutoffTitle", NotificationCopy.cutoffTitle),
+            ("NotificationCopy.cutoffBody", NotificationCopy.cutoffBody(at: RenderHarness.defaultInstant)),
+            ("NotificationCopy.cupTitle", NotificationCopy.cupTitle),
+            ("NotificationCopy.cupBody", NotificationCopy.cupBody(doseMg: 95)),
+            ("NotificationCopy.toleranceTitle", NotificationCopy.toleranceTitle),
             ("NootropicCompound.explanation", NootropicCompound.caffeine.explanation),
             ("NootropicCompound.mechanismOfAction", NootropicCompound.caffeine.mechanismOfAction),
             ("NootropicCompound.intendedPurpose", NootropicCompound.caffeine.intendedPurpose),

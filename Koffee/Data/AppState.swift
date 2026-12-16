@@ -42,6 +42,8 @@ final class AppState: ObservableObject {
     @Published private(set) var todaySummary: DailySummary
     @Published private(set) var todayCaffeineTotal: Double
     @Published private(set) var toleranceAlert: ToleranceAlert?
+    /// What macOS lets the app's notifications do, as `ReminderScheduler` last read it.
+    @Published var notificationPermission = NotificationPermission.notAsked
 
     // Single source of truth for active caffeine level (pharmacokinetic-based)
     @Published private(set) var currentCaffeineLevel: Double = 0
@@ -141,27 +143,18 @@ final class AppState: ObservableObject {
 
     private func calculateToleranceAlert() -> ToleranceAlert? {
         // The repository's live rows, as above.
-        let doses = doseRepo.doses
-        guard !doses.isEmpty else { return nil }
+        let calendar = DateHelper.calendar
+        let days = Set(doseRepo.doses.map { calendar.startOfDay(for: $0.timestamp) })
+        func before(_ day: Date) -> Date { calendar.date(byAdding: .day, value: -1, to: day) ?? .distantPast }
 
-        let calendar = Calendar.current
-        let now = DateHelper.now
-
-        // Count consecutive days of caffeine use
-        var consecutiveDays = 0
-        var checkDate = now
-
-        for dayOffset in 0..<30 {
-            checkDate = calendar.date(byAdding: .day, value: -dayOffset, to: now)!
-            let dayStart = calendar.startOfDay(for: checkDate)
-            let hasCaffeine = doses.contains { dose in
-                calendar.startOfDay(for: dose.timestamp) == dayStart
-            }
-            if hasCaffeine {
-                consecutiveDays += 1
-            } else if dayOffset > 0 {
-                break
-            }
+        // Consecutive days of caffeine, ending today, or yesterday while today has none yet.
+        let today = calendar.startOfDay(for: DateHelper.now)
+        var since = days.contains(today) ? today : before(today)
+        guard days.contains(since) else { return nil }
+        var consecutiveDays = 1
+        while days.contains(before(since)) {
+            since = before(since)
+            consecutiveDays += 1
         }
 
         // Caffeine tolerance after 4+ days - recommend 1 day off
@@ -169,6 +162,7 @@ final class AppState: ObservableObject {
             return ToleranceAlert(
                 compound: "Caffeine",
                 daysConsecutive: consecutiveDays,
+                since: since,
                 recommendedCyclingDays: 4,
                 message: "You've taken caffeine \(consecutiveDays) days in a row. Consider a 1-day break to prevent tolerance build-up.",
                 urgency: consecutiveDays >= 7 ? .high : .medium

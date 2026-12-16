@@ -3,6 +3,12 @@ import XCTest
 import Foundation
 
 final class NotificationsPreviewTests: XCTestCase {
+    private func nudge(cups: [DailyPlanItemModel], bedtime: Date?, doseMg: Double) -> String {
+        nextNudgeLine(caffeineReminders(
+            cups: cups, bedtime: bedtime, sensitivity: .medium, metabolism: .medium, referenceDoseMg: doseMg
+        ))
+    }
+
     func testNextPendingWins() {
         let date = Calendar.current.date(bySettingHour: 13, minute: 30, second: 0, of: Date())!
         let item = DailyPlanItemModel(
@@ -13,14 +19,14 @@ final class NotificationsPreviewTests: XCTestCase {
             compoundUuid: "caffeine",
             doseMg: 95
         )
-        let line = nextNudgeLine(pending: [item], sleepTime: nil, sensitivity: .medium, metabolism: .medium, referenceDoseMg: CaffeineConstants.defaultDoseMg)
+        let line = nudge(cups: [item], bedtime: nil, doseMg: CaffeineConstants.defaultDoseMg)
         XCTAssertTrue(line.contains("13:30"))
         XCTAssertTrue(line.contains("95mg"))
     }
 
     func testCutoffWhenNoPending() {
         let sleep = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
-        let line = nextNudgeLine(pending: [], sleepTime: sleep, sensitivity: .medium, metabolism: .medium, referenceDoseMg: 95)
+        let line = nudge(cups: [], bedtime: sleep, doseMg: 95)
         // K3. This used to pin 14:00 — the medium row of a fixed 6/9/12 h table
         // (9 h before 23:00). That table was dose-blind, so 14:00 was drawn whether
         // the reader had a 50 mg tea or a 400 mg cold brew, and for the 200 mg case
@@ -39,13 +45,13 @@ final class NotificationsPreviewTests: XCTestCase {
     /// The cutoff must move with the dose — the property the old table lacked.
     func testCutoffMovesWithTheDose() {
         let sleep = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
-        let small = nextNudgeLine(pending: [], sleepTime: sleep, sensitivity: .medium, metabolism: .medium, referenceDoseMg: 95)
-        let large = nextNudgeLine(pending: [], sleepTime: sleep, sensitivity: .medium, metabolism: .medium, referenceDoseMg: 400)
+        let small = nudge(cups: [], bedtime: sleep, doseMg: 95)
+        let large = nudge(cups: [], bedtime: sleep, doseMg: 400)
         XCTAssertNotEqual(small, large, "a 400 mg dose must draw an earlier cutoff than 95 mg")
     }
 
     func testWarmEmptyWhenNoProfile() {
-        let line = nextNudgeLine(pending: [], sleepTime: nil, sensitivity: .medium, metabolism: .medium, referenceDoseMg: CaffeineConstants.defaultDoseMg)
+        let line = nudge(cups: [], bedtime: nil, doseMg: CaffeineConstants.defaultDoseMg)
         XCTAssertFalse(line.isEmpty)
         XCTAssertFalse(line.lowercased().contains("no upcoming"))
     }

@@ -44,6 +44,8 @@ enum RenderHarness {
         case dashboard
         /// The notifications preview: the dose-dependent cutoff line (K3).
         case notifications
+        /// The same pane when macOS lets none of it through: what each switch says then.
+        case notificationsDenied
         /// The menu bar popover: live level, risk badge, quick-log usual beverage (P2).
         case menubar
     }
@@ -209,6 +211,13 @@ enum RenderHarness {
                 NotificationsView(appState: fixture.state)
                     .frame(width: size.width, height: size.height)
             )
+        case .notificationsDenied:
+            let fixture = try Fixture.cutoffDay()
+            fixture.state.notificationPermission = .denied
+            return try draw(
+                NotificationsView(appState: fixture.state)
+                    .frame(width: size.width, height: size.height)
+            )
         case .menubar:
             let fixture = try Fixture.overBedtimeLimit()
             let manager = MenuBarManager()
@@ -242,8 +251,9 @@ enum RenderHarness {
             backing: .buffered,
             defer: false
         )
-        // Pinned light: on a dark-mode Mac the appearance would be the variable, not the change.
-        window.appearance = NSAppearance(named: .aqua)
+        // Pinned: on a dark-mode Mac the appearance would be the variable, not the change.
+        let dark = ProcessInfo.processInfo.environment["KOFFEE_RENDER_DARK"] == "1"
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         // Opaque: an off-screen window has no backdrop, and a material in the view would otherwise be
         // blurring whatever happens to be behind the window — which made one circled element's rim
         // differ by one unit between two renders of the same surface.

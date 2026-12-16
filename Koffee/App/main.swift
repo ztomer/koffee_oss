@@ -81,6 +81,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarController: MenuBarManager?
     private var appState: AppState!
     private var figureClock: FigureClock?
+    private var reminderScheduler: ReminderScheduler?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = KoffeeWindow(
@@ -175,6 +176,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 debugLog("STEP 13: Daily plan refreshed, plan items: \(appState.dailyPlanItems.count)")
 
                 figureClock = FigureClock(appState: appState)
+                if let centre = SystemReminderCentre.forApp() {
+                    reminderScheduler = ReminderScheduler(appState: appState, centre: centre, told: StoredToldRun())
+                }
 
                 for item in appState.dailyPlanItems {
                     debugLog("  PLAN ITEM: \(item.id) \(item.compoundName) \(item.dayKey)")

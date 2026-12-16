@@ -14,6 +14,8 @@ struct FocusWindow: Equatable {
 struct ToleranceAlert: Equatable {
     let compound: String
     let daysConsecutive: Int
+    /// The first day of the run.
+    let since: Date
     let recommendedCyclingDays: Int
     let message: String
     let urgency: AlertUrgency

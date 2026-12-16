@@ -24,7 +24,7 @@ Koffee/
 ├── App/             Entry point, and the offscreen renderer (RenderHarness)
 ├── Data/            AppState, the caffeine curve, GRDB records and repositories
 ├── Domain/          Cutoff and caffeine-free rules, the clock, constants
-├── Services/        Menu bar, notifications
+├── Services/        Menu bar, the clock behind the figures, reminders
 ├── UI/              SwiftUI views
 └── beverages.json   The drink catalogue
 KoffeeTests/         Every test, the liquid's included

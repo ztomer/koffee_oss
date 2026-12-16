@@ -46,8 +46,10 @@ Koffee/
 ├── Domain/
 │   ├── CaffeinePK.swift            # Cutoff floor, the caffeine-free instant
 │   ├── Constants.swift
+│   ├── Reminder.swift              # What is reminded, when, and every notification's words
+│   ├── WakingDay.swift             # The wake time and bedtime around an instant
 │   └── DateHelper.swift            # The clock, and the only way to it
-├── Services/                       # Menu bar, notifications
+├── Services/                       # Menu bar, the figures' clock, the reminder scheduler
 ├── UI/
 │   ├── Core/MainSplitView.swift, Design.swift
 │   ├── Views/*.swift
@@ -79,6 +81,8 @@ KoffeeTests/                        # Every test, the tank's included
 | `calculateCaffeineLevel` | Data/Models.swift | Half-life decay core |
 | `activeDoseSet` | Data/DoseSet.swift | The doses that still count now, from any day |
 | `CaffeinePK.nextLevelChange` | Domain/CaffeinePK.swift | When the shown whole milligram is next another one |
+| `caffeineReminders` | Domain/Reminder.swift | The reminders ahead: the pane's list and the notifications, from one function |
+| `ReminderScheduler` | Services/ReminderScheduler.swift | Keeps macOS's scheduled notifications equal to the switches and the plan |
 | `WakingDay` | Domain/WakingDay.swift | The wake time and bedtime an instant belongs to |
 
 ## MVC Compliance
