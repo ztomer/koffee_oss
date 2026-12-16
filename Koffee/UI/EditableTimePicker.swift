@@ -87,26 +87,6 @@ struct EditableTimePicker: View {
             textValue = timeFormatter.string(from: selection)
         }
     }
-
-    private func parseAndUpdateTime() {
-        let components = textValue.split(separator: ":").compactMap { Int($0) }
-        guard components.count == 2 else {
-            textValue = timeFormatter.string(from: selection)
-            return
-        }
-
-        let hour = min(max(components[0], 0), 23)
-        let minute = min(max(components[1], 0), 59)
-
-        var dateComponents = calendar.dateComponents([.year, .month, .day], from: selection)
-        dateComponents.hour = hour
-        dateComponents.minute = minute
-
-        if let newDate = calendar.date(from: dateComponents) {
-            selection = newDate
-        }
-        textValue = timeFormatter.string(from: selection)
-    }
 }
 
 struct EditableTimePickerWithLabel: View {

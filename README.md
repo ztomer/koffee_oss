@@ -1,66 +1,46 @@
 # Koffee
 
-macOS app for calculating optimal caffeine intake, built with SwiftUI + GRDB.
+A macOS app that tracks the caffeine you drink, shows how much is still in you, and says when to stop so
+you can sleep. SwiftUI and GRDB; Apple silicon, macOS 26 or newer.
+
+## Build
+
+Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+`Koffee.xcodeproj` is generated from `project.yml` and is not in git, so generate it first and again
+whenever a file is added or removed.
 
 ```bash
-./build.sh      # Generate + build
-./run.sh        # Build + run (opens Koffee.app)
-./test.sh       # Full test suite (LiquidContainer + app)
-./tools/gate.sh --full  # House gates (build, tests, swiftlint, structure)
+xcodegen generate
+open Koffee.xcodeproj   # run the Koffee scheme
+./test.sh               # generate the project and run every test
 ```
 
-## Project Tree
+`./test.sh` takes any `xcodebuild` argument, such as `-only-testing:KoffeeTests/DoseStoreTests`.
+
+## Where things are
 
 ```
 Koffee/
-├── App/               # Entry point
-├── Data/
-│   ├── Database/     # GRDB setup
-│   ├── Models/        # GRDB models
-│   ├── Repositories/  # Data access layer
-│   └── *.swift        # Core types
-├── Domain/            # Scheduling helpers (no PK math here)
-│   ├── BiologicalIntervention.swift
-│   ├── BiologicalSex.swift
-│   ├── Constants.swift
-│   └── DateHelper.swift
-├── Services/          # Notifications, auth, etc
-└── UI/
-    ├── Core/          # MainSplitView, Design
-    └── Views/         # All SwiftUI views
+├── App/             Entry point, and the offscreen renderer (RenderHarness)
+├── Data/            AppState, the caffeine curve, GRDB records and repositories
+├── Domain/          Cutoff and caffeine-free rules, the clock, constants
+├── Services/        Menu bar, notifications
+├── UI/              SwiftUI views
+└── beverages.json   The drink catalogue
+KoffeeTests/         Every test, the liquid's included
+LiquidContainer/     The package that draws and moves the coffee in the tank
+tools/               The gate and the release
 ```
 
-## Data Flow
+[ARCHITECTURE.md](ARCHITECTURE.md) says how the parts fit, [CONTRIBUTING.md](CONTRIBUTING.md) how to change
+them, and [ROADMAP.md](ROADMAP.md) what is still open.
 
-```
-View -> AppState -> Repository -> GRDB SQLite
-                \-> @Published -> View (reactive)
-```
-
-## Key Types
-
-| Type | Location | Purpose |
-|------|----------|---------|
-| AppState | Data/ | Single source of truth |
-| DoseModel / BeverageModel | Data/Models/ | GRDB records |
-| `projectBedtimeCaffeine` | Data/Models.swift | THE bedtime-projection funnel (one decay core) |
-| `calculateCaffeineLevel` | Data/Models.swift | Half-life decay core (halfLife * metabolism multiplier) |
-| `CaffeinePK.caffeineFreeAt` | Domain/CaffeinePK.swift | The instant the day is caffeine-free (solved from the same decay core) |
-| MetabolismRate / Sensitivity | Data/ | Half-life direction + bedtime limits |
-| DoseRepository | Data/Repositories/ | Dose CRUD |
-
-## Database Tables
-
-`doses`, `daily_plan_items`, `user_profile`, `beverages`
-
-## Scripts
+## Tools
 
 | Command | What it does |
 |---------|--------------|
-| `./build.sh` | xcodegen + build |
-| `./run.sh` | Build + open Koffee.app |
-| `./test.sh` | LiquidContainer + app test suites |
-| `./clean.sh` | Remove DerivedData + build artifacts |
-| `tools/gate.sh --full` | House gates (structure, swift, lint, shipped architectures) |
-| `tools/arch_gate.sh` | Build Release, then check the shipped Mach-O against the declared `ARCHS` |
-| `tools/arch_gate_test.sh` | Calibration: prove the architecture gate can still fail |
+| `tools/gate.sh --full` | The gate a push runs: structure, lint, tests, coverage, greyscale, shipped architectures. It needs the author's private gate library, so it runs only on their machine; `./test.sh` needs nothing |
+| `tools/greyscale_gate.sh` | No two states may differ in colour alone |
+| `tools/arch_gate.sh` | Builds Release and checks it ships only the architectures `project.yml` declares |
+| `tools/capture_ui.sh DIR` | Draws every surface to a PNG without opening a window |
+| `tools/ship_release.sh X.Y.Z` | Cuts a release |

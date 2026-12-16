@@ -31,29 +31,30 @@ Views → AppState (ObservableObject) → Repositories → GRDB SQLite
 
 ```
 Koffee/
-├── App/main.swift                    # App entry point
+├── App/
+│   ├── main.swift                  # Entry point, AppDelegate, the trace file
+│   └── RenderHarness.swift         # Draws a surface offscreen, from a fixture
 ├── Data/
-│   ├── Database/DatabaseManager.swift  # GRDB setup, migrations
-│   ├── Models/AllModels.swift       # GRDB record types
-│   ├── Repositories/AllRepositories.swift  # ValueObservation repos
-│   ├── AppState.swift              # Single ObservableObject coordinator
-│   ├── Models.swift                # PK core: calculateCaffeineLevel + projectBedtimeCaffeine
+│   ├── AppState*.swift             # The one ObservableObject: store, daily plan, taps on plan items
+│   ├── Database/DatabaseManager.swift  # GRDB setup, migrations; in memory for a test or a render
+│   ├── Models/                     # GRDB record types
+│   ├── Repositories/               # One per table, with ValueObservation
+│   ├── Models.swift                # calculateCaffeineLevel + projectBedtimeCaffeine
+│   ├── DoseSet.swift               # Which doses count: logged and still planned
 │   ├── MetabolismRate.swift        # Half-life multipliers (slow clears slower)
-│   ├── Sensitivity.swift           # Bedtime limits + cutoff hours
-│   └── BeverageManager.swift        # Beverage loading
+│   └── Sensitivity.swift           # Bedtime limits + cutoff hours
 ├── Domain/
-│   ├── BiologicalIntervention.swift   # Caffeine timeline events
-│   ├── BiologicalSex.swift
+│   ├── CaffeinePK.swift            # Cutoff floor, the caffeine-free instant
 │   ├── Constants.swift
-│   └── DateHelper.swift
-├── Services/
-│   ├── NotificationManager.swift   # Caffeine cutoff + morning reminders
-│   └── MenuBarManager.swift
+│   └── DateHelper.swift            # The clock, and the only way to it
+├── Services/                       # Menu bar, notifications
 ├── UI/
 │   ├── Core/MainSplitView.swift, Design.swift
 │   ├── Views/*.swift
-│   └── UnifiedChartView.swift   # Caffeine timeline chart
+│   └── UnifiedChartView.swift      # Caffeine timeline chart
 └── beverages.json                  # Beverage catalog (caffeine sources only)
+LiquidContainer/                    # The tank: physics, layers, bubbles
+KoffeeTests/                        # Every test, the tank's included
 ```
 
 ## Database Tables
@@ -100,7 +101,7 @@ Repositories fetch ALL data (needed for history). AppState accessors MUST filter
 ```swift
 // ✓ Correct - filters by today's date
 var pendingPlanItemsToday: [DailyPlanItemModel] {
-    let today = DateHelper.calendar.startOfDay(for: Date())
+    let today = DateHelper.calendar.startOfDay(for: DateHelper.now)
     let tomorrow = DateHelper.calendar.date(byAdding: .day, value: 1, to: today)!
     return dailyPlanItems.filter {
         $0.status == .pending && $0.scheduledTime >= today && $0.scheduledTime < tomorrow
@@ -111,14 +112,6 @@ var pendingPlanItemsToday: [DailyPlanItemModel] {
 var pendingPlanItemsToday: [DailyPlanItemModel] {
     dailyPlanItems.filter { $0.status == .pending }
 }
-```
-
-## Build Commands
-
-```bash
-./build.sh      # Generate + build
-./run.sh        # Build + run
-xcodebuild test # Run tests
 ```
 
 ## File Size Rules

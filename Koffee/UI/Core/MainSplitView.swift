@@ -19,21 +19,6 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
-struct WindowControlButton: View {
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .frame(width: 12, height: 12)
-                .shadow(color: color.opacity(0.5), radius: 2)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 @MainActor
 class SharedPhysicsEngine: ObservableObject {
     let engine = LiquidPhysicsEngine()
@@ -185,19 +170,5 @@ struct MainSplitView: View {
         case .settings:
             SettingsView(appState: appState)
         }
-    }
-}
-
-struct QuickActionButton: View {
-    let icon: String
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(label, systemImage: icon)
-                .font(.system(size: 11))
-        }
-        .buttonStyle(.bordered)
     }
 }

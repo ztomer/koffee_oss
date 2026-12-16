@@ -30,5 +30,4 @@ extension AppState {
     func dosesInRange(start: Date, end: Date) -> [DoseModel] {
         return doses.filter { $0.timestamp >= start && $0.timestamp < end }
     }
-
 }

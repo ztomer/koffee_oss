@@ -59,7 +59,7 @@ final class WallClockDoorTests: XCTestCase {
         for (path, expected) in allowed.sorted(by: { $0.key < $1.key })
         where (mentioned[path] ?? 0) < expected {
             problems.append(
-                "\(path): allowlisted for \(expected) wall-clock read(s), found \(mentioned[path] ?? 0) — the entry is stale"
+                "\(path): wall-clock reads allowlisted: \(expected), found \(mentioned[path] ?? 0) — the entry is stale"
             )
         }
 

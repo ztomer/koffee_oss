@@ -70,20 +70,4 @@ class BeverageManager: ObservableObject {
             Beverage(name: "Energy Drink (240ml)", caffeineMg: 80, category: "Energy", icon: "Energy")
         ]
     }
-
-    func findBestBeverageIndex(for amount: Double) -> Int {
-        var bestIndex = 0
-        var bestDiff = Double.infinity
-
-        for (index, beverage) in beverages.enumerated() {
-            let count = amount / Double(beverage.caffeineMg)
-            let diff = abs(count - 1.0)
-            if diff < bestDiff {
-                bestDiff = diff
-                bestIndex = index
-            }
-        }
-
-        return bestIndex
-    }
 }

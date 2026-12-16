@@ -1,142 +1,43 @@
 # Contributing to Koffee
 
-## Quick Start
+The [README](README.md) says how to build and test.
 
-```bash
-./build.sh      # Generate Xcode project and build
-./run.sh        # Build and run the app
-xcodegen generate    # Regenerate Xcode project from project.yml
-open Koffee.xcodeproj
-```
+## Rules
 
-### Running Tests
-```bash
-cd LiquidContainer && rtk swift test                              # LiquidContainer tests
-xcodebuild test -project Koffee.xcodeproj -scheme KoffeeTests -destination 'platform=macOS'  # App tests
-```
+**One source of truth.** Everything the app shows comes from its SQLite database through `AppState`. A view
+reads `AppState`'s published properties and writes through its methods; it never holds a repository. If a
+view needs something `AppState` does not offer, add it there.
 
-## Architecture Rules
-
-### 1. Single Source of Truth
-- **All data flows through GRDB SQLite via `AppState`**
-- Views read `@Published` properties from `AppState`
-- Views write through `AppState` methods (e.g., `try appState.addDose(...)`)
-- No direct database access from views
-- No bypassing repositories
-- If a view needs data that isn't in `AppState`, add it to `AppState`
-
-### 2. View Patterns
-- All views use `@ObservedObject var appState: AppState` (NOT `@State`)
-- Local UI state uses `@State`
-- Bindings to profile fields use `Binding(get:set:)` with `saveProfile`
-- Never mutate `appState` properties directly (except through methods)
-
-### 3. Repository Pattern
-- Each repository wraps a single GRDB table
-- Uses `ValueObservation` → `@Published` for reactivity
-- Implements a protocol for testability
-- Provides CRUD methods with validation
-- Date filtering is SQL-level, not in-memory
-
-### 4. Error Handling
-- Repository methods throw `RepositoryError`
-- `AppState` methods throw `AppError`
-- Views use `try?` for non-critical operations (logging, UI updates)
-- Critical operations (saving profile, adding doses) should handle errors properly
-
-### 5. Testing
-- All tests use in-memory GRDB databases (`try DatabaseQueue()`)
-- No file I/O, no mocking
-- Write tests first (TDD), then implement
-- Regression tests for every bug fixed
-- Integration tests for cross-component data flow
-
-## Adding a New Feature
-
-### Adding a New Data Type
-1. Add GRDB model in `Koffee/Data/Models/`
-2. Add table to migration in `DatabaseManager.swift`
-3. Add repository in `AllRepositories.swift`
-4. Add to `AppState` (property + observation + methods)
-5. Add tests
-
-### Adding a New View
-1. Create file in `Koffee/UI/Views/`
-2. Use `@ObservedObject var appState: AppState`
-3. Read from `appState` properties, write through `appState` methods
-4. Add to `MainSplitView.detailContent` or appropriate parent
-
-### Adding a Test
-1. Add to `KoffeeTests/Data/DataLayerTests.swift`
-2. Use `DatabaseQueue()` for in-memory DB
-3. Set up schema with `DatabaseMigrator`
-4. Create repositories and `AppState`
-5. Test the behavior, not the implementation
-
-## Common Pitfalls
-
-### Don't use `@State` for AppState
 ```swift
-// ✗ WRONG - won't observe changes
-@State var appState: AppState
-
-// ✓ CORRECT - observes @Published changes
-@ObservedObject var appState: AppState
+@ObservedObject var appState: AppState   // not @State: that would miss the changes
+try appState.addDose(...)                // not doseRepo.add(...)
 ```
 
-### Don't bypass AppState
-```swift
-// ✗ WRONG - direct repo access from view
-try doseRepo.add(...)
+**One write.** Write to the repository and let its observation update the published value. Never append to
+the published array as well.
 
-// ✓ CORRECT - through AppState
-try appState.addDose(...)
-```
+**One model.** Every caffeine figure comes from `calculateCaffeineLevel` and the functions built on it. A
+second formula for the same figure is a defect.
 
-### Don't use in-memory filtering for dates
-```swift
-// ✗ WRONG - filters in memory
-doses.filter { $0.timestamp >= start && $0.timestamp < end }
+**The clock has one door.** Ask `DateHelper.now`, never `Date()`, so a test or a render can pin the time.
+Today's doses and plan items are the ones between `DateHelper.startOfDay()` and the next midnight.
 
-// ✓ CORRECT - SQL-level filtering
-try doseRepo.dosesForDate(date)
-```
+**No distinction in colour alone.** Two states also differ in a word, a symbol or a shape.
 
-### Don't dual-write
-```swift
-// ✗ WRONG - writes to two places
-try doseRepo.add(...)
-doses.append(newUserDose)
+## Adding to the app
 
-// ✓ CORRECT - single write, ValueObservation updates @Published
-try doseRepo.add(...)
-// AppState.doses updates automatically via ValueObservation
-```
+- *A stored type*: a record in `Koffee/Data/Models/`, a migration in `DatabaseManager.makeMigrator()`, a
+  repository in `Koffee/Data/Repositories/`, then a property and methods on `AppState`.
+- *A view*: a file in `Koffee/UI/Views/`, reached from `MainSplitView.detailContent` or its parent view.
+- *Either one*: run `xcodegen generate` afterwards.
 
-## File Structure
+## Tests
 
-```
-Koffee/
-├── App/main.swift                    # Entry point, AppDelegate
-├── Data/
-│   ├── Database/DatabaseManager.swift  # GRDB setup, migrations
-│   ├── Models/                         # GRDB models
-│   ├── Repositories/AllRepositories.swift  # All repos
-│   ├── AppState.swift                  # Coordinator
-│   └── BeverageManager.swift           # Beverage loading
-├── Domain/                             # Pure business logic
-├── Services/                           # Notifications, menu bar
-└── UI/
-    ├── Core/MainSplitView.swift        # Navigation shell
-    ├── Views/                          # Feature views
-    └── ...                             # Components, charts
+- Name the test file for the behaviour it holds, and add to the file that already holds it.
+- Build the store with `TestDatabase`, which runs the app's own migrations in memory. Never write the schema
+  out again in a test.
+- Call the app's code. A test that copies a formula or compares a constant with itself holds nothing.
+- See a new test fail once, against the fault it is for, before trusting it green.
+- A fixed bug keeps the test that caught it.
 
-KoffeeTests/Data/DataLayerTests.swift   # All tests
-```
-
-## Code Style
-- No comments unless explaining non-obvious behavior
-- Short, focused functions
-- Swift 6 concurrency where applicable
-- `@MainActor` on all UI-related code
-- Use `try?` only for non-critical UI operations
+Files stay under 500 lines.

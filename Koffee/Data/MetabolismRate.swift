@@ -49,10 +49,4 @@ enum MetabolismRate: String, CaseIterable, Identifiable {
         case .fast: return "Often CYP1A2 AC or CC type"
         }
     }
-
-    static func fromSliderValue(_ value: Double) -> MetabolismRate {
-        if value < 0.33 { return .slow }
-        if value > 0.66 { return .fast }
-        return .medium
-    }
 }

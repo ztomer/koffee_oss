@@ -267,37 +267,6 @@ public struct LiquidContainerConfiguration: Sendable {
         )
     )
 
-    public static let wine = LiquidContainerConfiguration(
-        liquidColor: Color(red: 0.5, green: 0.1, blue: 0.2),
-        liquidColorDark: Color(red: 0.2, green: 0.02, blue: 0.05),
-        liquidColorMid: Color(red: 0.35, green: 0.05, blue: 0.1),
-        liquidColorLight: Color(red: 0.6, green: 0.2, blue: 0.3),
-        foamColor: Color(red: 0.7, green: 0.5, blue: 0.55),
-        foamCremaColor: Color(red: 0.75, green: 0.6, blue: 0.65),
-        minFillRatio: 0.05,
-        maxFillRatio: 1.3,
-        layerConfiguration: LiquidLayerConfiguration(
-            layers: [
-                LiquidLayer(
-                    name: "surface",
-                    topColor: Color(red: 0.60, green: 0.15, blue: 0.25),
-                    bottomColor: Color(red: 0.45, green: 0.08, blue: 0.15),
-                    boundaryHeight: 0.10,
-                    waveDamping: 0.96,
-                    phaseDelay: 0.0
-                ),
-                LiquidLayer(
-                    name: "liquid",
-                    topColor: Color(red: 0.35, green: 0.05, blue: 0.12),
-                    bottomColor: Color(red: 0.15, green: 0.02, blue: 0.05),
-                    boundaryHeight: 1.0,
-                    waveDamping: 0.82,
-                    phaseDelay: 0.25
-                )
-            ]
-        )
-    )
-
     public init(
         liquidColor: Color,
         liquidColorDark: Color,
@@ -343,20 +312,6 @@ public struct BubbleGenerator {
                 baseY: CGFloat((seed / 100) % Int(height * 0.8)) + 20,
                 size: CGFloat(4 + (seed % 7)),
                 phase: Double(i) * (LiquidPhysics.bubbleCycleSeconds / Double(count)),
-                wobblePhase: Double(i) * 0.7
-            )
-        }
-    }
-
-    public static func generateForLayer(count: Int, width: CGFloat, heightFraction: CGFloat, density: CGFloat) -> [BubbleState] {
-        let actualCount = Int(CGFloat(count) * density)
-        return (0..<actualCount).map { i in
-            let seed = Int.random(in: 0...10000)
-            return BubbleState(
-                x: CGFloat(seed % Int(width - 20)) + 10,
-                baseY: CGFloat((seed / 100) % Int(heightFraction * 650 * 0.15)) + 5,
-                size: CGFloat(3 + (seed % 6)),
-                phase: Double(i) * (LiquidPhysics.bubbleCycleSeconds / Double(max(1, actualCount))),
                 wobblePhase: Double(i) * 0.7
             )
         }

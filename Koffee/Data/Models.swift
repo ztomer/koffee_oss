@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - PK Curve Generation
+// MARK: - Caffeine Level
 
 func calculateCaffeineLevel(
     doses: [(Date, Double)],

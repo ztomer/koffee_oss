@@ -14,12 +14,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "LiquidContainer",
-            dependencies: [],
-            resources: [
-                .copy("default_config.json"),
-                .copy("liquid_config.json")
-            ]
+            name: "LiquidContainer"
         )
     ]
 )

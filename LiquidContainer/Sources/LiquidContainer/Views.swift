@@ -74,7 +74,6 @@ public struct LiquidContainerView<Content: View>: View {
                         intTime: currentTime
                     )
                 }
-
             }
 
             content()
@@ -147,43 +146,6 @@ public struct LiquidContainerView<Content: View>: View {
         }
     }
 
-    private func renderFoam(
-        context: GraphicsContext,
-        size: CGSize,
-        surfaceY: CGFloat,
-        configuration: LiquidContainerConfiguration,
-        physicsEngine: LiquidPhysicsEngine,
-        intTime: Double
-    ) {
-        var foamPath = Path()
-        foamPath.move(to: CGPoint(x: 0, y: surfaceY - 8))
-
-        for x in stride(from: 0, through: size.width, by: LiquidPhysics.renderWaveStep) {
-            let waveOffset = physicsEngine.surfaceHeight(x: x, width: size.width)
-            let y = surfaceY + waveOffset
-            foamPath.addLine(to: CGPoint(x: x, y: y))
-        }
-
-        foamPath.addLine(to: CGPoint(x: size.width, y: surfaceY - 8))
-        foamPath.closeSubpath()
-
-        context.fill(foamPath, with: .linearGradient(
-            Gradient(colors: [
-                .clear,
-                configuration.liquidColor.opacity(LiquidPhysics.foamClearOpacity),
-                configuration.liquidColorLight.opacity(LiquidPhysics.foamMidOpacity),
-                configuration.liquidColorLight.opacity(LiquidPhysics.foamLightOpacity),
-                configuration.foamCremaColor.opacity(LiquidPhysics.foamCreamOpacity),
-                configuration.liquidColorLight.opacity(LiquidPhysics.foamLightOpacity),
-                configuration.liquidColorLight.opacity(LiquidPhysics.foamMidOpacity),
-                configuration.liquidColor.opacity(LiquidPhysics.foamClearOpacity),
-                .clear
-            ]),
-            startPoint: CGPoint(x: 0, y: surfaceY - LiquidPhysics.foamClearOffset),
-            endPoint: CGPoint(x: 0, y: surfaceY + LiquidPhysics.foamThickness)
-        ))
-    }
-
     private func renderFoamBubbles(
         context: GraphicsContext,
         size: CGSize,
@@ -231,36 +193,5 @@ public struct LiquidContainerView<Content: View>: View {
 
             context.fill(bubblePath, with: .color(bubbleColor.opacity(alpha)))
         }
-    }
-}
-
-public struct LiquidView: View {
-    let fillLevel: CGFloat
-    let configuration: LiquidContainerConfiguration
-    @Bindable var physicsEngine: LiquidPhysicsEngine
-    let bubbleCount: Int
-
-    private var bubbleStates: [BubbleState]
-
-    public init(
-        fillLevel: CGFloat,
-        configuration: LiquidContainerConfiguration = .coffee,
-        physicsEngine: LiquidPhysicsEngine,
-        bubbleCount: Int = 20
-    ) {
-        self.fillLevel = fillLevel
-        self.configuration = configuration
-        self.physicsEngine = physicsEngine
-        self.bubbleCount = bubbleCount
-        self.bubbleStates = BubbleGenerator.generate(count: 20, width: 400, height: 650)
-    }
-
-    public var body: some View {
-        LiquidContainerView(
-            fillLevel: fillLevel,
-            configuration: configuration,
-            physicsEngine: physicsEngine,
-            bubbleStates: bubbleStates
-        )
     }
 }

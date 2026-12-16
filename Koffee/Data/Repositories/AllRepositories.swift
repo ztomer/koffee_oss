@@ -2,9 +2,6 @@ import Foundation
 import GRDB
 import Combine
 
-// Protocols defined in RepositoryProtocols.swift - same target, auto-visible
-// If build errors, we'll see which protocol is missing
-
 final class DailyPlanRepository {
     private let db: DatabaseQueue
     @Published private(set) var items: [DailyPlanItemModel] = []
@@ -66,5 +63,4 @@ final class DailyPlanRepository {
         }
         reload()
     }
-
 }

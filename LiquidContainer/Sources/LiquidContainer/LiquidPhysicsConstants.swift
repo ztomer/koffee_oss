@@ -35,7 +35,6 @@ public struct LiquidPhysics {
     public static let angleDecay: CGFloat = 0.985
     public static let springStrength: CGFloat = 0.03
     public static let angleInertia: CGFloat = 0.95
-    public static let tiltAmplification: CGFloat = 4.5
 
     // Velocity and displacement tuning
     public static let containerVelocityDecay: CGFloat = 0.98
@@ -71,55 +70,21 @@ public struct LiquidPhysics {
     public static let surfaceWaveEffectFactor: CGFloat = 0.15
     public static let surfaceRippleEffectFactor: CGFloat = 0.1
     public static let surfaceRippleDampingFactor: CGFloat = 0.4
-    public static let maxWaveOffset: CGFloat = 40.0
 
-    public static let minLiquidHeightForBubbles: CGFloat = 30
     public static let bubbleCycleSeconds: Double = 8.0
-    public static let bubbleRiseFraction: CGFloat = 0.8
-    public static let bubbleViscosityCoeff: Double = 2.5
-    public static let bubbleWobbleBase: CGFloat = 3.0
-    public static let bubbleTiltFactor: CGFloat = 30.0
-    public static let bubbleMaxAlpha: CGFloat = 0.3
-
-    public static let causticSpeed: Double = 0.3
-    public static let causticScale: Double = 0.02
-    public static let causticLightPenetration: Double = 0.08
-    public static let causticDepthFalloff: CGFloat = 0.7
-    public static let causticSpotWidth: CGFloat = 6.0
-    public static let causticSpotHeightMin: CGFloat = 12.0
-    public static let causticSpotHeightMax: CGFloat = 32.0
-    public static let causticColor: (r: Double, g: Double, b: Double) = (0.92, 0.88, 0.80)
-
-    public static let foamThickness: CGFloat = 20.0
-    public static let foamClearOffset: CGFloat = 12.0
-    public static let foamClearOpacity: Double = 0.2
-    public static let foamMidOpacity: Double = 0.5
-    public static let foamLightOpacity: Double = 0.7
-    public static let foamCreamOpacity: Double = 0.8
 
     public static let renderWaveStep: CGFloat = 2.0
-    public static let renderCausticStep: CGFloat = 2.0
-    public static let animationFramerate: Double = 1.0 / 30.0
-    public static let gradientShiftFactor: CGFloat = 10.0
-    public static let gradientAngleFactor: CGFloat = 0.8
-    public static let gradientDisplacementFactor: CGFloat = 0.05
-    public static let gradientWaveFactor: CGFloat = 0.02
 
     // MARK: - Dose Animation
-    public static let fillLevelAnimationDuration: Double = 0.8
-    public static let fillLevelAnimationEasing: Double = 0.3
     public static let fillLevelSpring: CGFloat = 0.075
     public static let fillLevelDamping: CGFloat = 0.75
     public static let fillChangeSloshMultiplier: CGFloat = 10.0
 
     // MARK: - Slosh Effect
-    public static let sloshImpulseStrength: CGFloat = 15.0
     public static let sloshLayerMultiplier: [CGFloat] = [1.0, 0.7, 0.4]
-    public static let sloshDampingExtra: CGFloat = 0.1
 
     // Pour animation
     public static let pourWaveStrength: CGFloat = 25.0
-    public static let pourOscillationCount: Int = 3
     public static let settleWaveStrength: CGFloat = 8.0
 
     // MARK: - Advanced Physical Effects
@@ -127,7 +92,6 @@ public struct LiquidPhysics {
     // 1. Viscosity - thicker liquids resist flow more (affects wave damping, surface tension interaction)
     public static let viscosityBase: CGFloat = 0.15
     public static let viscosityWaveDamping: CGFloat = 0.3  // viscosity interacts with waves
-    public static let viscositySurfaceTension: CGFloat = 0.2  // viscosity-surface tension coupling
     public static let viscosityTemperatureCoeff: CGFloat = 0.02  // viscosity decreases with temperature
 
     // 2. Surface Tension - creates meniscus, affects bubble behavior, interacts with viscosity
@@ -136,15 +100,8 @@ public struct LiquidPhysics {
     public static let surfaceTensionBubbleInteraction: CGFloat = 0.15  // surface tension affects bubble size/behavior
     public static let surfaceTensionViscosityCoupling: CGFloat = 0.12  // viscosity modulates surface tension effect
 
-    // 3. Thermal Expansion - hot liquid expands, affects density and flow
-    public static let thermalExpansionCoeff: CGFloat = 0.0003  // per degree
-    public static let thermalExpansionFillEffect: CGFloat = 0.02  // how much fill level changes with temp
-    public static let thermalExpansionViscosity: CGFloat = 0.08  // heat affects viscosity
-    public static let thermalExpansionBubbleGrowth: CGFloat = 0.05  // hotter = more bubbles
-
     // 4. Bubble Coalescence - bubbles merging, affected by viscosity, surface tension
     public static let coalescenceEnabled: Bool = true
-    public static let coalescenceThreshold: CGFloat = 8.0  // distance to merge
     public static let coalescenceRate: CGFloat = 0.02
     public static let coalescenceViscosityFactor: CGFloat = 0.3  // higher viscosity = slower coalescence
     public static let coalescenceSurfaceTensionFactor: CGFloat = 0.25  // surface tension promotes coalescence
@@ -176,15 +133,12 @@ public struct LiquidPhysics {
     // 8. Pressure Gradients - deeper = higher pressure, affects wave speed, bubble rise
     public static let pressureGradientEnabled: Bool = true
     public static let pressureGradientStrength: CGFloat = 0.08
-    public static let pressureBubbleRiseAccel: CGFloat = 0.15
-    public static let pressureLayerDensityFactor: CGFloat = 0.1
 
     // 9. Density Stratification - crema/liquid/dense have different densities
     public static let densityStratificationEnabled: Bool = true
     public static let densityCrema: CGFloat = 0.3
     public static let densityLiquid: CGFloat = 0.6
     public static let densityDense: CGFloat = 1.0
-    public static let densityWaveSpeedFactor: CGFloat = 0.15
     public static let densityPressureFactor: CGFloat = 0.12
 
     // 10. Acoustic Resonance - pressure waves from acceleration affect surface
@@ -197,10 +151,8 @@ public struct LiquidPhysics {
 
     // 11. Capillary Waves - tiny ripples at edges
     public static let capillaryEnabled: Bool = true
-    public static let capillaryWavelength: CGFloat = 0.01
     public static let capillaryAmplitude: CGFloat = 1.5
     public static let capillarySpeed: Double = 1.2
-    public static let capillaryDampingFactor: CGFloat = 0.6
     public static let capillarySurfaceTensionFactor: CGFloat = 0.2
     public static let capillaryViscosityDamping: CGFloat = 0.15
 
@@ -214,17 +166,11 @@ public struct LiquidPhysics {
 
     // 13. Wetting Behavior - edges dampen motion, contact angle varies with temperature
     public static let wettingEnabled: Bool = true
-    public static let wettingStrength: CGFloat = 0.05
     public static let wettingContactAngle: CGFloat = 0.4
-    public static let wettingWaveReflection: CGFloat = 0.15
-    public static let wettingEdgeDamping: CGFloat = 0.2
-    public static let wettingMeniscusRadius: CGFloat = 5.0
 
     // 14. Meniscus Curvature - edge surface shape
     public static let meniscusEnabled: Bool = true
     public static let meniscusCurvatureStrength: CGFloat = 0.06
-    public static let meniscusHeightAtEdge: CGFloat = 2.5
-    public static let meniscusRadiusOfCurvature: CGFloat = 30.0
     public static let meniscusSurfaceTensionEffect: CGFloat = 0.12
     public static let meniscusViscosityEffect: CGFloat = 0.08
     public static let meniscusPressureEffect: CGFloat = 0.1
@@ -232,83 +178,11 @@ public struct LiquidPhysics {
     // 15. Crema Dynamics - foam layer has elastic energy, bounces differently
     public static let cremaDynamicsEnabled: Bool = true
     public static let cremaElasticity: CGFloat = 0.12
-    public static let cremaBounciness: CGFloat = 0.25
     public static let cremaDamping: CGFloat = 0.7
-    public static let cremaWaveAbsorption: CGFloat = 0.3
-    public static let cremaBubbleStability: CGFloat = 0.15
-    public static let cremaInteraction: CGFloat = 0.1
 
     // 16. Extraction Effects - CO2 release from fresh pour, decays over time
     public static let extractionEnabled: Bool = true
     public static let extractionCO2Release: CGFloat = 0.08
     public static let extractionDecayRate: CGFloat = 0.005
-    public static let extractionBubbleRate: CGFloat = 0.1
     public static let extractionTemperatureEffect: CGFloat = 0.15
-    public static let extractionMixingFactor: CGFloat = 0.08
-}
-
-public struct LiquidPhysicsConfig: Codable {
-    public let physics: PhysicsConfig
-    public let bubble: BubbleConfig
-    public let caustics: CausticsConfig
-    public let foam: FoamConfig
-    public let rendering: RenderingConfig
-
-    public struct PhysicsConfig: Codable {
-        public let accelerationDecay: Double
-        public let tiltResponse: Double
-        public let velocityDamping: Double
-        public let angleDecay: Double
-        public let springStrength: Double
-        public let angleInertia: Double
-    }
-
-    public struct BubbleConfig: Codable {
-        public let minLiquidHeight: Double
-        public let cycleSeconds: Double
-        public let riseFraction: Double
-        public let viscosityCoeff: Double
-        public let wobbleBase: Double
-    }
-
-    public struct CausticsConfig: Codable {
-        public let speed: Double
-        public let scale: Double
-        public let lightPenetration: Double
-        public let depthFalloff: Double
-        public let spotWidth: Double
-        public let spotHeightMin: Double
-        public let spotHeightMax: Double
-        public let colorRed: Double
-        public let colorGreen: Double
-        public let colorBlue: Double
-    }
-
-    public struct FoamConfig: Codable {
-        public let thickness: Double
-        public let clearOffset: Double
-        public let clearOpacity: Double
-        public let midOpacity: Double
-        public let lightOpacity: Double
-        public let creamOpacity: Double
-    }
-
-    public struct RenderingConfig: Codable {
-        public let waveStep: Double
-        public let causticStep: Double
-        public let animationFramerate: Double
-        public let gradientShiftFactor: Double
-        public let gradientAngleFactor: Double
-        public let gradientDisplacementFactor: Double
-        public let gradientWaveFactor: Double
-    }
-
-    public static func load() -> LiquidPhysicsConfig? {
-        guard let url = Bundle.module.url(forResource: "default_config", withExtension: "json"),
-            let data = try? Data(contentsOf: url)
-        else {
-            return nil
-        }
-        return try? JSONDecoder().decode(LiquidPhysicsConfig.self, from: data)
-    }
 }

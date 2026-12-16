@@ -21,6 +21,13 @@ planned cup.
 constant with itself are gone, and the plan, the dose log and the liquid each have one file that says what
 they hold. A test run leaves no database file behind. Code that only tests called is gone too.
 
+**A smaller app.** Two packages Koffee linked and never used (AppAuth and KeychainAccess) are gone, with
+about 1,200 lines of views, constants and settings files nothing reached.
+
+**`./test.sh` is all a newcomer needs.** It makes the project and runs every test, with Xcode and XcodeGen
+only. The README, the contributing guide and the architecture notes describe the tree as it is; the old
+`scripts/` folder, which nothing used, is gone.
+
 **Test runs and renders no longer write to the app's log.** Every test and every offscreen render
 used to add lines to `/tmp/koffee.log`, the file Koffee itself logs to. They write nothing there now;
 the app still logs to it as before.

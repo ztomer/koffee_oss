@@ -61,20 +61,6 @@ class KoffeeWindow: NSWindow {
     }
 }
 
-struct TrafficLightButton: View {
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .frame(width: 12, height: 12)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 @MainActor
 struct LoadingPlaceholderView: View {
     var body: some View {

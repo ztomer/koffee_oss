@@ -7,55 +7,6 @@ struct TimeBlock: Identifiable {
     var entries: [ProtocolTimelineEntry]
 }
 
-struct TimelineGapView: View {
-    let prevTime: Date?
-    let nextTime: Date?
-    let isActiveSegment: Bool
-
-    var body: some View {
-        if isActiveSegment, let prev = prevTime, let next = nextTime {
-            GeometryReader { geometry in
-                let now = DateHelper.now
-                let totalSeconds = next.timeIntervalSince(prev)
-                let elapsedSeconds = now.timeIntervalSince(prev)
-                let progress = max(0, min(1, elapsedSeconds / totalSeconds))
-                let xPos = progress * geometry.size.width
-
-                ZStack(alignment: .leading) {
-                    Rectangle()
-                        .fill(Color.red.opacity(0.15))
-                        .frame(height: 2)
-                        .frame(maxWidth: .infinity)
-
-                    Rectangle()
-                        .fill(Color.red)
-                        .frame(width: 2, height: 2)
-                        .offset(x: xPos - 1)
-                }
-            }
-            .frame(height: 24)
-        } else if isActiveSegment && prevTime != nil && nextTime == nil {
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Rectangle()
-                        .fill(Color.red.opacity(0.15))
-                        .frame(height: 2)
-                        .frame(maxWidth: .infinity)
-
-                    Rectangle()
-                        .fill(Color.red)
-                        .frame(width: 2, height: 2)
-                        .offset(x: geometry.size.width - 1)
-                }
-            }
-            .frame(height: 24)
-        } else {
-            Color.clear
-                .frame(height: 24)
-        }
-    }
-}
-
 enum EntryType {
     case beverage
 }
@@ -153,33 +104,6 @@ struct ProtocolTimelineView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
-    }
-
-    @ViewBuilder
-    private func timeBlockView(index: Int, block: TimeBlock) -> some View {
-        ForEach(block.entries) { entry in
-            TimelineEntryView(
-                entry: entry,
-                isCompleted: isPlanItemCompleted(entry),
-                isSkipped: isPlanItemSkipped(entry),
-                isSelected: selectedEntry?.id == entry.id,
-                onTap: { toggleSelection(entry) },
-                onApprove: { approveEntry(entry) },
-                onSkip: { skipEntry(entry) },
-                onDisapprove: { disapproveEntry(entry) },
-                onCancel: { cancelEntry(entry) }
-            )
-        }
-
-        let isLastBlock = index == groupedTimeBlocks.count - 1
-        let nextBlockTime = isLastBlock ? nil : groupedTimeBlocks.first(where: { $0.time > block.time })?.time
-        let isActive = isTimeInActiveSegment(blockTime: block.time, nextBlockTime: nextBlockTime)
-
-        TimelineGapView(
-            prevTime: block.time,
-            nextTime: nextBlockTime,
-            isActiveSegment: isActive
-        )
     }
 
     private var timelineEntries: [ProtocolTimelineEntry] {
@@ -306,14 +230,6 @@ struct ProtocolTimelineView: View {
         } else {
             selectedEntry = entry
         }
-    }
-
-    private func isTimeInActiveSegment(blockTime: Date, nextBlockTime: Date?) -> Bool {
-        let now = DateHelper.now
-        if let next = nextBlockTime {
-            return blockTime <= now && now < next
-        }
-        return blockTime <= now
     }
 
     private func formatTime(_ date: Date) -> String {

@@ -27,12 +27,6 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     majorVersion: 7.0.0
-  KeychainAccess:
-    url: https://github.com/kishikawakatsumi/KeychainAccess.git
-    majorVersion: 4.2
-  AppAuth:
-    url: https://github.com/openid/AppAuth-iOS.git
-    majorVersion: 1.7
 
 targets:
   Koffee:
@@ -47,10 +41,6 @@ targets:
       - package: LiquidContainer
       - package: GRDB
         product: GRDB
-      - package: KeychainAccess
-        product: KeychainAccess
-      - package: AppAuth
-        product: AppAuth
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

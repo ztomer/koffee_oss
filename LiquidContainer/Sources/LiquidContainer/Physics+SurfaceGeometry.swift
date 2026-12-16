@@ -4,10 +4,6 @@ import Foundation
 @MainActor
 extension LiquidPhysicsEngine {
 
-    public func surfaceHeight(x: CGFloat, width: CGFloat) -> CGFloat {
-        baseSurfaceHeight(x: x, width: width, layerIndex: 0)
-    }
-
     public func layerSurfaceHeight(x: CGFloat, width: CGFloat, layerIndex: Int) -> CGFloat {
         guard layerIndex < layerStates.count else {
             return baseSurfaceHeight(x: x, width: width, layerIndex: 0)
@@ -95,27 +91,5 @@ extension LiquidPhysicsEngine {
             + ripple1 + ripple2 + vortexEffect + centripetalEffect + foamEffect
 
         return total
-    }
-
-    public func bottomWaveOffset(x: CGFloat, width: CGFloat) -> CGFloat {
-        let normalizedX = x / width
-        let t = internalTime
-
-        let bottomPhaseLag: Double = 0.4
-        let bottomDepthFactor: CGFloat = 0.35
-        let bottomDamping: CGFloat = 0.4
-
-        let baseAngle = surfaceAngle * bottomDepthFactor
-        let baseDisplacement = liquidDisplacement * bottomDepthFactor * 0.5
-
-        let angleEffect = -baseAngle * (normalizedX - 0.5) * 1.5
-        let displacementEffect = baseDisplacement * (normalizedX - 0.5) * 3.0
-
-        let waveAmplitude = waves[0].amplitude + waves[1].amplitude + waves[2].amplitude
-        let bottomWave = waveAmplitude * bottomDamping * sin(normalizedX * .pi * 2.0 + t * 1.5 - bottomPhaseLag)
-
-        let rippleBottom = sin(x * LiquidPhysics.waveFrequency1 + t * LiquidPhysics.waveSpeed1) * LiquidPhysics.waveAmplitude1 * 0.15
-
-        return angleEffect + displacementEffect + bottomWave + rippleBottom
     }
 }

@@ -28,7 +28,6 @@ final class QueryService {
     func totalCaffeineForDay(_ date: Date) -> Double {
         (try? doseRepo.dosesForDate(date)).map { sumCaffeine($0) } ?? 0
     }
-
 }
 
 @MainActor
