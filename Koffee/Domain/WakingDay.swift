@@ -12,22 +12,26 @@ struct WakingDay: Equatable {
     let end: Date
 
     init(wakeTime: Date, sleepTime: Date, at instant: Date, calendar: Calendar = DateHelper.calendar) {
-        func moved(_ date: Date, days: Int) -> Date { calendar.date(byAdding: .day, value: days, to: date) ?? date }
-        let wake = transposedWallTime(from: wakeTime, onto: instant, calendar: calendar)
-        let sleep = transposedWallTime(from: sleepTime, onto: instant, calendar: calendar)
+        /// The wall time on the day `days` from the instant's. It is put on that day itself: 02:00 moved on
+        /// from the day the clocks go forward, which has none, would come out as 03:00.
+        func on(_ days: Int, _ wallTime: Date) -> Date {
+            let day = calendar.date(byAdding: .day, value: days, to: instant) ?? instant
+            return transposedWallTime(from: wallTime, onto: day, calendar: calendar)
+        }
+        let wake = on(0, wakeTime), sleep = on(0, sleepTime)
 
         if sleep > wake {
             self.wake = wake
             bedtime = sleep
-            end = moved(calendar.startOfDay(for: instant), days: 1)
+            end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: instant)) ?? sleep
         } else if instant < sleep {
             // Still up after midnight: the day that began yesterday, and the bedtime minutes away.
-            self.wake = moved(wake, days: -1)
+            self.wake = on(-1, wakeTime)
             bedtime = sleep
             end = sleep
         } else {
             self.wake = wake
-            bedtime = moved(sleep, days: 1)
+            bedtime = on(1, sleepTime)
             end = bedtime
         }
     }

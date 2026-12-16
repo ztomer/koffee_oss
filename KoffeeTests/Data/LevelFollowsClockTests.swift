@@ -106,12 +106,11 @@ final class LevelFollowsClockTests: XCTestCase {
         XCTAssertEqual(state.caffeineAtBedtime, left(95, after: 24) + left(95, after: 16), accuracy: 0.001)
     }
 
-    func test_a_new_day_gets_its_plan_and_the_profiles_times_without_a_launch() async throws {
+    func test_a_new_day_gets_its_plan_and_its_bedtime_without_a_launch() async throws {
         try set(clock: at(0, day: 15))
         state.followClock()
         XCTAssertEqual(store.planRepo.items.map(\.scheduledTime), [try at(7, day: 15)])
-        XCTAssertEqual(store.profileRepo.profile?.wakeTime, try at(7, day: 15))
-        XCTAssertEqual(store.profileRepo.profile?.sleepTime, try at(23, day: 15))
+        XCTAssertEqual([state.wakingDay.wake, state.wakingDay.bedtime], [try at(7, day: 15), try at(23, day: 15)])
 
         // Once a day: a cup the user skips stays skipped at the next figure change.
         let cup = try XCTUnwrap(store.planRepo.items.first)
@@ -128,6 +127,58 @@ final class LevelFollowsClockTests: XCTestCase {
         XCTAssertEqual([up.wake, up.bedtime, up.end], [try at(9), try at(1, day: 15), try at(1, day: 15)])
         let after = WakingDay(wakeTime: wake, sleepTime: sleep, at: up.end)
         XCTAssertEqual([after.wake, after.bedtime, after.end], [try at(9, day: 15), try at(1, day: 16), try at(1, day: 16)])
+    }
+
+    /// Bed at 01:00 again: the new day's plan is made at midnight, and its cups are after tonight's bedtime.
+    func test_tomorrows_cup_is_not_in_tonights_figures() async throws {
+        try await log(95, at: at(14))
+        var profile = try XCTUnwrap(store.profileRepo.profile)
+        profile.sleepTime = try at(1)
+        try state.saveProfile(profile)
+        try set(clock: at(23))
+        state.followClock()
+        let free = try XCTUnwrap(state.caffeineFreeAt)
+        try set(clock: at(0, 5, day: 15))
+        state.followClock()
+        XCTAssertEqual(store.planRepo.items.map(\.scheduledTime), [try at(7, day: 15)])
+        XCTAssertEqual(try XCTUnwrap(state.caffeineFreeAt).timeIntervalSince(free), 0, accuracy: 1)
+    }
+
+    /// 02:00 does not exist on the day the clocks go forward; the bedtime that ends that day is the next one's.
+    func test_the_day_the_clocks_go_forward_moves_no_bedtime() throws {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func date(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(newYork.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)))
+        }
+        let waking = WakingDay(
+            wakeTime: try date(1, 10), sleepTime: try date(1, 2), at: try date(8, 14), calendar: newYork
+        )
+        XCTAssertEqual(waking.bedtime, try date(9, 2))
+    }
+
+    /// Havana's clocks go forward at midnight, so 8 March 2026 starts at 01:00 and a day back from it must not.
+    func test_a_run_of_days_goes_through_a_midnight_the_clocks_skip() async throws {
+        let zone = NSTimeZone.default
+        defer { NSTimeZone.default = zone }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Havana"))
+        func march(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(DateHelper.calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)))
+        }
+        try set(clock: march(9, 10))
+        for day in 6...9 { try await log(95, at: march(day, 9)) }
+        XCTAssertEqual(state.toleranceAlert?.daysConsecutive, 4)
+    }
+
+    /// The reminders pane lists what is ahead, so a reminder's own time changes it, with no caffeine about.
+    func test_the_alarm_goes_off_at_the_next_reminder_too() throws {
+        let cutoff = try XCTUnwrap(state.reminders().first).time
+        state.updateCaffeineLevels()
+        XCTAssertEqual(state.currentCaffeineLevel, 0)
+        XCTAssertEqual(state.nextFigureChange, cutoff)
+        XCTAssertEqual(alarm.asked.last, cutoff)
+        alarm.goOff()
+        XCTAssertFalse(state.reminders().contains { $0.time == cutoff })
     }
 
     /// The history row's figure, from the same funnel: the evening before counts in it as well.
@@ -174,6 +225,13 @@ final class LevelFollowsClockTests: XCTestCase {
         let window = try XCTUnwrap(calculateOptimalFocusWindow(doses: doses, from: at(0)))
         XCTAssertGreaterThanOrEqual(window.start, try at(8))
         XCTAssertNil(calculateOptimalFocusWindow(doses: [doses[0]], from: try at(0)))
+
+        // Bed at 02:00, up at 10:00: the cup at half past midnight was still yesterday's.
+        let chart = CaffeineTimelineChart(
+            doses: [Dose(time: try at(0, 30), amount: 100), Dose(time: try at(11), amount: 150)],
+            wakeTime: try at(10), sleepTime: try at(2, day: 15), safeLimit: 50, metabolism: .medium
+        )
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(chart.focusWindow).start, try at(11))
     }
 
     // MARK: - No faster than the figure
@@ -191,11 +249,13 @@ final class LevelFollowsClockTests: XCTestCase {
         }
     }
 
-    func test_with_no_caffeine_left_the_next_alarm_is_midnight() throws {
+    func test_with_no_caffeine_and_no_reminder_left_today_the_next_alarm_is_midnight() throws {
+        alarm.goOff()
         XCTAssertEqual(alarm.asked.last, try at(0, day: 15))
     }
 
-    /// 95 mg at 09:00 is 13 mg at midnight: a wake-up for each milligram, one for midnight, no more.
+    /// 95 mg at 09:00 is 13 mg at midnight: a wake-up for each milligram, one for the cutoff's reminder and
+    /// one for midnight, no more.
     func test_a_day_costs_one_wake_up_for_each_milligram_lost() async throws {
         try await log(95, at: at(9))
         var rings = 0
@@ -203,7 +263,7 @@ final class LevelFollowsClockTests: XCTestCase {
             alarm.goOff()
             rings += 1
         }
-        XCTAssertEqual(rings, 95 - Int(left(95, after: 15)) + 1)
+        XCTAssertEqual(rings, 95 - Int(left(95, after: 15)) + 2)
     }
 
     func test_the_alarm_is_set_for_a_cup_that_is_still_ahead() async throws {

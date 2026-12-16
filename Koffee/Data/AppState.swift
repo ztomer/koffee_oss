@@ -55,7 +55,7 @@ final class AppState: ObservableObject {
     /// The instant the figures are for, and the first one at which any of them is another number.
     @Published private(set) var figuresAt: Date
     @Published private(set) var nextFigureChange: Date
-    /// The day last started: its plan made and the profile's times moved onto it.
+    /// The day whose plan is made.
     private var day: Date
 
     // MARK: - Computed Properties
@@ -93,7 +93,7 @@ final class AppState: ObservableObject {
         let metabolism = self.metabolism
         let waking = wakingDay(at: now)
         let active = activeDoseSet(
-            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, metabolism: metabolism
+            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, end: waking.end, metabolism: metabolism
         )
         let doses = timedAmounts(active)
 
@@ -112,20 +112,22 @@ final class AppState: ObservableObject {
         let calendar = DateHelper.calendar
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? waking.end
         let levelChange = CaffeinePK.nextLevelChange(doses: doses, after: now, metabolism: metabolism)
-        nextFigureChange = min(levelChange ?? midnight, midnight, waking.end)
+        // A reminder that has come is no longer ahead, and the pane lists those that are.
+        let reminder = reminders(after: now).first?.time
+        nextFigureChange = min(levelChange ?? midnight, reminder ?? midnight, midnight, waking.end)
         debugLog("updateCaffeineLevels: \(doses.count) doses, level \(currentCaffeineLevel), bedtime \(caffeineAtBedtime)")
     }
 
-    /// The clock has moved: a minute, a night's sleep or a day. A new day starts as a launch starts it.
+    /// The clock has moved: a minute, a night's sleep or a day. A new day gets its plan, as at a launch.
     func followClock() {
         let today = DateHelper.startOfDay()
         if today != day {
             do {
-                try startDay()
+                try refreshDailyPlan()
                 day = today
             } catch {
                 // The next figure change tries again.
-                debugLog("followClock: the new day was not stored: \(error)")
+                debugLog("followClock: the new day has no plan yet: \(error)")
             }
         }
         updateCaffeineLevels()
@@ -145,7 +147,9 @@ final class AppState: ObservableObject {
         // The repository's live rows, as above.
         let calendar = DateHelper.calendar
         let days = Set(doseRepo.doses.map { calendar.startOfDay(for: $0.timestamp) })
-        func before(_ day: Date) -> Date { calendar.date(byAdding: .day, value: -1, to: day) ?? .distantPast }
+        func before(_ day: Date) -> Date {
+            calendar.startOfDay(for: calendar.date(byAdding: .day, value: -1, to: day) ?? .distantPast)
+        }
 
         // Consecutive days of caffeine, ending today, or yesterday while today has none yet.
         let today = calendar.startOfDay(for: DateHelper.now)

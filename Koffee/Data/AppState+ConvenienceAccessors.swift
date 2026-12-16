@@ -79,10 +79,10 @@ extension AppState {
     /// same funnel.
     func projectedBedtimeCaffeine(byAdding beverage: BeverageModel, at: Date = DateHelper.now) -> Double {
         let now = DateHelper.now
-        let active = activeDoseSet(
-            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, metabolism: metabolism
-        )
         let waking = wakingDay(at: now)
+        let active = activeDoseSet(
+            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, end: waking.end, metabolism: metabolism
+        )
         return projectBedtimeCaffeine(
             doses: timedAmounts(active) + [(at, Double(beverage.caffeineMg))],
             wakeTime: waking.wake, sleepTime: waking.bedtime, metabolism: metabolism
@@ -102,14 +102,19 @@ extension AppState {
 
     /// The "Enable Reminders" reminders ahead at `now`: what the pane lists and what macOS is given.
     func reminders(after now: Date = DateHelper.now) -> [Reminder] {
+        // The repositories' live rows, as in `updateCaffeineLevels`: the scheduler may ask in the turn of a write.
         let profile = profileRepo.profile
+        let calendar = DateHelper.calendar, today = DateHelper.now
         // The biggest dose of the day, not a constant: a cutoff drawn for a 95 mg standard dose is the wrong
         // wall for the day the user actually had. Never an average: averaging pulls the wall inward. With no
         // dose yet the prospective standard is the only honest number available.
-        let biggest = dosesForDate(DateHelper.now).map(\.caffeineMg).max() ?? 0
+        let biggest = doseRepo.doses.filter { calendar.isDate($0.timestamp, inSameDayAs: today) }.map(\.caffeineMg).max() ?? 0
         return caffeineReminders(
-            cups: pendingPlanItemsTodayByCompound("caffeine"),
-            bedtime: profile == nil ? nil : wakingDay.bedtime,
+            cups: planRepo.items.filter {
+                $0.compoundUuid == "caffeine" && $0.status == .pending
+                    && calendar.isDate($0.scheduledTime, inSameDayAs: today)
+            },
+            bedtime: profile == nil ? nil : wakingDay(at: today).bedtime,
             sensitivity: Sensitivity(swiftDataValue: profile?.sensitivity ?? "") ?? .medium,
             metabolism: metabolism,
             referenceDoseMg: biggest > 0 ? biggest : CaffeineConstants.defaultDoseMg,

@@ -41,22 +41,22 @@ func effectiveDoseSet(loggedDoses: [DoseModel], pendingPlanItems: [DailyPlanItem
 ///
 /// A cup drunk at 23:00 is still there at 00:00, so midnight ends nothing here; only today's total starts
 /// over. The set goes back twenty half-lives, where the largest dose the app accepts (1000 mg) is down to a
-/// thousandth of a milligram, and forward to the end of today, which is as far as the plan goes.
+/// thousandth of a milligram, and forward to `end`, the waking day's: for someone in bed at 01:00 the new
+/// plan made at midnight is tomorrow's.
 func activeDoseSet(
     loggedDoses: [DoseModel],
     planItems: [DailyPlanItemModel],
     now: Date,
-    metabolism: MetabolismRate,
-    calendar: Calendar = DateHelper.calendar
+    end: Date,
+    metabolism: MetabolismRate
 ) -> [Dose] {
     let since = now.addingTimeInterval(-20 * 5.0 * metabolism.halfLifeMultiplier * 3600)
-    let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
     return effectiveDoseSet(
         loggedDoses: loggedDoses,
         pendingPlanItems: planItems.filter { $0.compoundUuid == "caffeine" && $0.status == .pending }
     ).filter { dose in
         guard let time = dose.time else { return false }
-        return time >= since && time < tomorrow
+        return time >= since && time < end
     }
 }
 

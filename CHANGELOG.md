@@ -23,6 +23,9 @@ you logged something, so a morning's level stayed up all day and yesterday's fig
 They now fall with the clock, and are right as soon as the Mac wakes. Koffee looks again when the number
 shown is due to change, once every few minutes after a coffee, and not before.
 
+**In bed after midnight?** Tomorrow's planned cup no longer counts in tonight's figures, and your bedtime
+holds its hour on the day the clocks go forward.
+
 **Midnight no longer clears your caffeine.** A cup at 23:00 was gone from the level at 00:00. Every cup still
 in you counts now, in the level, the chart and the bedtime projection; only today's total starts over. A cup
 at your wake time counts at bedtime as well, about 10 mg of a 95 mg one.
