@@ -40,18 +40,9 @@ final class DoseRepository: DoseRepositoryProtocol {
     }
 
     func add(beverageId: String? = nil, timestamp: Date, caffeineMg: Double, beverageName: String? = nil) throws {
-        guard caffeineMg >= 0 else {
-            throw RepositoryError.validationFailed("caffeineMg must be non-negative, got \(caffeineMg)")
-        }
-        guard caffeineMg <= 1000 else {
-            throw RepositoryError.validationFailed("caffeineMg exceeds maximum (1000mg), got \(caffeineMg)")
-        }
-
-        let dose = DoseModel(beverageId: beverageId, timestamp: timestamp, caffeineMg: caffeineMg, beverageName: beverageName)
-        try db.write { db in
-            try dose.insert(db)
-        }
-        reload()
+        try addWithId(
+            id: UUID().uuidString, beverageId: beverageId, timestamp: timestamp, caffeineMg: caffeineMg, beverageName: beverageName
+        )
     }
 
     func addWithId(id: String, beverageId: String? = nil, timestamp: Date, caffeineMg: Double, beverageName: String? = nil) throws {

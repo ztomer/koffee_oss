@@ -17,7 +17,7 @@ final class SheetConsequenceTests: XCTestCase {
             beverageRepo: BeverageRepository(db: db),
             planRepo: DailyPlanRepository(db: db)
         )
-        var profile = try appState.getOrCreateProfile()
+        var profile = try appState.profileRepo.getOrCreate()
         profile.wakeTime = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date())!
         profile.sleepTime = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!
         try appState.saveProfile(profile)
@@ -47,7 +47,7 @@ final class SheetConsequenceTests: XCTestCase {
         let todayDoses = appState.dosesForDate(Date()).map { ($0.timestamp, $0.caffeineMg) }
         var combined = todayDoses
         combined.append((at, 100))
-        let profile = try appState.getOrCreateProfile()
+        let profile = try appState.profileRepo.getOrCreate()
         let metabolism = MetabolismRate(swiftDataValue: profile.metabolismRate) ?? .medium
         let expected = projectBedtimeCaffeine(
             doses: combined,

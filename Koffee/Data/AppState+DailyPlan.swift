@@ -7,7 +7,9 @@ extension AppState {
     // MARK: - Daily Plan Management
 
     func refreshDailyPlan() throws {
-        guard let profile = profile else {
+        // The repository's row, not the published `profile`: that one arrives a main-queue turn later, so a
+        // profile saved in this turn would be planned from its old values.
+        guard let profile = profileRepo.profile else {
             debugLog("refreshDailyPlan: profile is nil, cannot generate plan")
             return
         }
@@ -30,14 +32,14 @@ extension AppState {
 
         for item in baseStackItems {
             debugLog("refreshDailyPlan: deleting baseStack item \(item.id) \(item.dayKey)")
-            _ = try? dbWrite { db in try item.delete(db) }
+            try planRepo.delete(id: item.id)
         }
 
         // Also delete items with malformed dayKeys (like "year: 2026 month: 4 day: 8")
         let malformedItems = planRepo.items.filter { !$0.dayKey.contains("-") }
         for item in malformedItems {
             debugLog("refreshDailyPlan: deleting malformed item \(item.id)")
-            _ = try? dbWrite { db in try item.delete(db) }
+            try planRepo.delete(id: item.id)
         }
 
         // Generate the caffeine schedule: one item at wake, but only when
@@ -57,6 +59,8 @@ extension AppState {
             let caffeineId = "CAFFEINE-\(dayKey)"
             let todayDoses = try doseRepo.dosesForDate(now)
             let caffeineLogged = todayDoses.contains { $0.id == caffeineId }
+            // A cup the user skipped today stays skipped: the app refreshes at every launch.
+            let caffeineSkipped = baseStackItems.contains { $0.id == caffeineId && $0.status == .skipped }
 
             debugLog("refreshDailyPlan: creating caffeine item, scheduledTime=\(firstDoseTime.timeIntervalSince1970)")
 
@@ -67,16 +71,12 @@ extension AppState {
                 compoundName: NootropicCompound.caffeine.rawValue,
                 doseMg: CaffeineConstants.defaultDoseMg,
                 source: .baseStack,
-                status: caffeineLogged ? .taken : .pending,
+                status: caffeineLogged ? .taken : caffeineSkipped ? .skipped : .pending,
                 scheduledTime: firstDoseTime
             )
             try planRepo.save(caffeineItem)
         }
 
         debugLog("=== REFRESH: Total items after refresh = \(planRepo.items.count)")
-    }
-
-    private func dbWrite(_ block: (Database) throws -> Void) throws {
-        try DatabaseManager.shared.queue().write(block)
     }
 }

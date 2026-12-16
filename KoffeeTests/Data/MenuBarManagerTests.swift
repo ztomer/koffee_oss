@@ -11,7 +11,7 @@ final class MenuBarManagerTests: XCTestCase {
     override func setUp() async throws {
         testDB = try TestDatabase()
         appState = testDB.appState
-        _ = try appState.getOrCreateProfile()
+        _ = try appState.profileRepo.getOrCreate()
     }
 
     func testMenuBarManagerBindsToAppStateAndCalculatesStatus() async throws {

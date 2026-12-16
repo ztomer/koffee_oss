@@ -1,7 +1,5 @@
 import XCTest
 @testable import Koffee
-import GRDB
-import Combine
 
 // K2 (roadmap Phase 0b): no surface may state a post-wake delay as guidance, or
 // justify one with cortisol.
@@ -66,67 +64,6 @@ final class NoPostWakeDelayClaimTests: XCTestCase {
             offenders, [],
             "a post-wake delay is stated as guidance with no trial behind it (K2):\n"
                 + offenders.joined(separator: "\n")
-        )
-    }
-
-    func test_the_plan_item_sits_at_wake_not_at_wake_plus_ninety() throws {
-        // The behavioural half of K2. The copy is the part a user reads; this is
-        // the part the app ACTS on — `firstDoseDelaySeconds` used to push the
-        // generated plan item 90 minutes past wake, so the advice was not only
-        // unsound, it was scheduled.
-        let db = try DatabaseQueue()
-        try DatabaseManager.makeMigrator().migrate(db)
-        let state = AppState(
-            profileRepo: UserProfileRepository(db: db),
-            doseRepo: DoseRepository(db: db),
-            beverageRepo: BeverageRepository(db: db),
-            planRepo: DailyPlanRepository(db: db)
-        )
-
-        var profile = try state.getOrCreateProfile()
-        profile.stackCompounds = ["Caffeine"]
-        try state.saveProfile(profile)
-
-        // `saveProfile` writes through the repo; `AppState.profile` is `private(set)`
-        // and only moves when the repository's publisher fires. Without this wait the
-        // plan is generated from a nil profile and the test asserts on zero items —
-        // which is red for the wrong reason and would have passed the defect through.
-        let loaded = expectation(description: "profile reached AppState")
-        loaded.assertForOverFulfill = false
-        let sub = state.$profile.dropFirst().sink { p in
-            if p?.stackCompounds.contains("Caffeine") == true { loaded.fulfill() }
-        }
-        wait(for: [loaded], timeout: 2.0)
-        sub.cancel()
-
-        try state.refreshDailyPlan()
-
-        // Second hop, and the one that made this test red for the wrong reason:
-        // `dailyPlanItems` is fed by `planRepo.$items` through `receive(on: main)`,
-        // so it lags the write by one main-queue hop. Reading it right after
-        // `refreshDailyPlan()` returns asserts on zero items and calls it a defect.
-        let planned = expectation(description: "caffeine item reached AppState")
-        planned.assertForOverFulfill = false
-        let planSub = state.$dailyPlanItems
-            .dropFirst()
-            .filter { $0.contains { $0.compoundUuid == "caffeine" } }
-            .prefix(1)
-            .sink { _ in planned.fulfill() }
-        wait(for: [planned], timeout: 2.0)
-        planSub.cancel()
-
-        let items = state.dailyPlanItems.filter { $0.compoundUuid == "caffeine" }
-        XCTAssertEqual(
-            items.count, 1,
-            "expected exactly one caffeine plan item; got \(items.count)"
-        )
-        guard let item = items.first else { return }
-
-        let offset = item.scheduledTime.timeIntervalSince(state.effectiveWakeTime)
-        XCTAssertEqual(
-            offset, 0, accuracy: 1.0,
-            "the caffeine plan item sits \(Int(offset / 60)) min after wake; "
-                + "K2 puts it at wake"
         )
     }
 }

@@ -13,16 +13,26 @@ final class RenderHarnessTests: XCTestCase {
     /// The size every surface is drawn at, from the harness.
     private let nativePixels = (wide: 2000, high: 1440)
 
-    /// Renders a surface twice over, so the second render sees the same process the first did.
+    /// Each surface's first picture at the default instant, drawn once for the whole class: a render takes
+    /// most of a second, and every check below that is about one picture reads this one.
+    private static var firstPictures: [RenderHarness.Surface: Data] = [:]
+
+    private func firstPicture(of surface: RenderHarness.Surface) throws -> Data {
+        if let drawn = Self.firstPictures[surface] { return drawn }
+        let drawn = try png(of: surface, at: RenderHarness.defaultInstant)
+        Self.firstPictures[surface] = drawn
+        return drawn
+    }
+
+    /// The second render sees the same process the first did.
     ///
     /// When two renders differ, the failure says *where*: a picture that varies only in the clock's
     /// own readout is a different problem from one that varies all over, and the region is what
     /// tells them apart.
     func test_two_renders_of_a_surface_are_the_same_bytes() throws {
         for surface in RenderHarness.Surface.allCases {
-            let first = try png(of: surface)
-            let second = try png(of: surface)
-
+            let first = try firstPicture(of: surface)
+            let second = try png(of: surface, at: RenderHarness.defaultInstant)
             XCTAssertEqual(
                 first, second,
                 "\(surface.rawValue) is not reproducible: \(difference(between: first, and: second))"
@@ -33,52 +43,49 @@ final class RenderHarnessTests: XCTestCase {
     /// The region two renders disagree in, for the failure message above.
     private func difference(between first: Data, and second: Data) -> String {
         guard
-            let before = NSBitmapImageRep(data: first),
-            let after = NSBitmapImageRep(data: second)
+            let before = NSBitmapImageRep(data: first).flatMap(Pixels.init),
+            let after = NSBitmapImageRep(data: second).flatMap(Pixels.init)
         else { return "one of them is not a PNG" }
+        guard before.wide == after.wide, before.high == after.high else { return "they differ in size" }
 
-        var count = 0
-        var minX = Int.max, maxX = -1, minY = Int.max, maxY = -1
-        for y in 0..<Swift.min(before.pixelsHigh, after.pixelsHigh) {
-            for x in 0..<Swift.min(before.pixelsWide, after.pixelsWide) {
-                guard packed(before.colorAt(x: x, y: y)) != packed(after.colorAt(x: x, y: y)) else {
-                    continue
-                }
-                count += 1
-                minX = Swift.min(minX, x)
-                maxX = Swift.max(maxX, x)
-                minY = Swift.min(minY, y)
-                maxY = Swift.max(maxY, y)
-            }
-        }
-
-        guard count > 0 else { return "every pixel agrees, so only the PNG encoding differs" }
-        return "\(count) px of \(before.pixelsWide)×\(before.pixelsHigh) differ, "
-            + "within x \(minX)–\(maxX), y \(minY)–\(maxY)"
+        let changed = before.rgba.indices.filter { before.rgba[$0] != after.rgba[$0] }
+        guard !changed.isEmpty else { return "every pixel agrees, so only the PNG encoding differs" }
+        let columns = changed.map { $0 % before.wide }, rows = changed.map { $0 / before.wide }
+        return "\(changed.count) px of \(before.wide)×\(before.high) differ, "
+            + "within x \(columns.min()!)–\(columns.max()!), y \(rows.min()!)–\(rows.max()!)"
     }
 
     /// Native pixels, not points: the whole point of the screenshot is to see what the user sees on
-    /// the display they have.
+    /// the display they have. And something in them: a file that exists but is one flat colour would
+    /// satisfy a "did a PNG appear" check while showing the reader nothing.
     func test_every_surface_in_the_catalog_draws_a_picture_at_native_pixels() throws {
         for surface in RenderHarness.Surface.allCases {
-            let representation = NSBitmapImageRep(data: try png(of: surface))
-            XCTAssertNotNil(representation, "\(surface.rawValue) did not produce a PNG")
-            XCTAssertEqual(representation?.pixelsWide, nativePixels.wide, "\(surface.rawValue) is not at 2x")
-            XCTAssertEqual(representation?.pixelsHigh, nativePixels.high, "\(surface.rawValue) is not at 2x")
+            let picture = try XCTUnwrap(
+                NSBitmapImageRep(data: try firstPicture(of: surface)).flatMap(Pixels.init),
+                "\(surface.rawValue) did not produce a PNG"
+            )
+            XCTAssertEqual(picture.wide, nativePixels.wide, "\(surface.rawValue) is not at 2x")
+            XCTAssertEqual(picture.high, nativePixels.high, "\(surface.rawValue) is not at 2x")
+            XCTAssertGreaterThanOrEqual(Set(picture.rgba).count, 20, "\(surface.rawValue) rendered as a flat image")
         }
     }
 
-    /// A file that exists but is one flat colour is not a screenshot of anything: it would satisfy a
-    /// "did a PNG appear" check while showing the reader nothing, which is the failure a harness with
-    /// no gate of its own ships.
-    func test_the_pictures_have_something_in_them() throws {
-        for surface in RenderHarness.Surface.allCases {
-            let representation = try XCTUnwrap(NSBitmapImageRep(data: try png(of: surface)))
-            XCTAssertGreaterThanOrEqual(
-                distinctColours(in: representation), 20,
-                "\(surface.rawValue) rendered as a flat image"
-            )
-        }
+    /// The instrument above, on pictures whose answer is known: a width that is not a multiple of the
+    /// bitmap's row alignment must not read its padding as colours.
+    func test_a_flat_image_reads_as_one_colour_and_one_changed_pixel_as_two() throws {
+        let image = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 13, pixelsHigh: 5, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 64, bitsPerPixel: 32
+        ))
+        for x in 0..<13 { for y in 0..<5 { image.setColor(NSColor(deviceRed: 1, green: 0.5, blue: 0, alpha: 1), atX: x, y: y) } }
+        let flat = try XCTUnwrap(Pixels(image))
+        XCTAssertEqual(flat.rgba.count, 65)
+        XCTAssertEqual(Set(flat.rgba).count, 1)
+        let before = try XCTUnwrap(image.representation(using: .png, properties: [:]))
+        image.setColor(NSColor(deviceRed: 0, green: 0, blue: 1, alpha: 1), atX: 12, y: 3)
+        XCTAssertEqual(Set(try XCTUnwrap(Pixels(image)).rgba).count, 2)
+        let after = try XCTUnwrap(image.representation(using: .png, properties: [:]))
+        XCTAssertEqual(difference(between: before, and: after), "1 px of 13×5 differ, within x 12–12, y 3–3")
     }
 
     /// The script contract: a name outside the catalog is refused, so a typo in a command line is a
@@ -101,17 +108,15 @@ final class RenderHarnessTests: XCTestCase {
         let ahead = try XCTUnwrap(RenderHarness.instant(from: "12:00", on: day))
         let behind = try XCTUnwrap(RenderHarness.instant(from: "16:00", on: day))
 
-        let atAhead = try png(of: .dashboard, at: ahead)
-        let atBehind = try png(of: .dashboard, at: behind)
-        let atBehindAgain = try png(of: .dashboard, at: behind)
-
         XCTAssertNotEqual(
-            atAhead, atBehind,
+            try png(of: .dashboard, at: ahead), try png(of: .dashboard, at: behind),
             "the render ignored the pinned clock: 12:00 and 16:00 drew the same picture"
         )
+        // And drawing at another instant leaves nothing behind for the next picture.
+        let first = try firstPicture(of: .dashboard)
+        let again = try png(of: .dashboard, at: day)
         XCTAssertEqual(
-            atBehind, atBehindAgain,
-            "a pinned instant is not reproducible: \(difference(between: atBehind, and: atBehindAgain))"
+            first, again, "a pinned instant is not reproducible: \(difference(between: first, and: again))"
         )
     }
 
@@ -172,33 +177,30 @@ final class RenderHarnessTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func png(of surface: RenderHarness.Surface) throws -> Data {
-        try png(of: surface, at: RenderHarness.defaultInstant)
-    }
-
     private func png(of surface: RenderHarness.Surface, at instant: Date) throws -> Data {
         let representation = try RenderHarness.render(surface, at: instant)
         return try XCTUnwrap(representation.representation(using: .png, properties: [:]))
     }
 
-    private func distinctColours(in representation: NSBitmapImageRep) -> Int {
-        var colours = Set<UInt32>()
-        let stride = 7
+    /// Every pixel of a picture as one number each, read by one draw into a buffer of known layout.
+    private struct Pixels {
+        let wide: Int, high: Int
+        let rgba: [UInt32]
 
-        for y in Swift.stride(from: 0, to: representation.pixelsHigh, by: stride) {
-            for x in Swift.stride(from: 0, to: representation.pixelsWide, by: stride) {
-                guard let colour = packed(representation.colorAt(x: x, y: y)) else { continue }
-                colours.insert(colour)
+        init?(_ representation: NSBitmapImageRep) {
+            guard let image = representation.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+            let wide = image.width, high = image.height
+            var pixels = [UInt32](repeating: 0, count: wide * high)
+            let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(
+                    data: buffer.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide * 4,
+                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: wide, height: high))
+                return true
             }
+            guard drawn else { return nil }
+            (self.wide, self.high, rgba) = (wide, high, pixels)
         }
-        return colours.count
-    }
-
-    /// A pixel as one number, in a fixed colour space, so two of them can be compared directly.
-    private func packed(_ colour: NSColor?) -> UInt32? {
-        guard let colour = colour?.usingColorSpace(.deviceRGB) else { return nil }
-        return UInt32(colour.redComponent * 255) << 16
-            | UInt32(colour.greenComponent * 255) << 8
-            | UInt32(colour.blueComponent * 255)
     }
 }

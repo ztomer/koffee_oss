@@ -6,6 +6,21 @@ commit changed.
 
 ## Unreleased
 
+**A cup tapped across midnight is one cup.** Approving a planned cup before midnight and again after it
+failed, and skipping it after midnight left its dose in the log. The dose now belongs to the cup, whatever
+day the second tap falls on.
+
+**A skipped cup stays skipped.** Koffee rebuilds the day's plan each time it opens, and used to put a cup
+you had skipped back in it. The plan also follows a change to your stack at once, not at the next change.
+
+**The level follows your settings and your plan.** The caffeine level in the menu bar and the toolbar was
+worked out again only when a dose was logged; it now also moves when you change your metabolism or skip a
+planned cup.
+
+**The test suite is about half its size.** 266 tests became 126 and hold more: tests that compared a
+constant with itself are gone, and the plan, the dose log and the liquid each have one file that says what
+they hold. A test run leaves no database file behind. Code that only tests called is gone too.
+
 **Test runs and renders no longer write to the app's log.** Every test and every offscreen render
 used to add lines to `/tmp/koffee.log`, the file Koffee itself logs to. They write nothing there now;
 the app still logs to it as before.

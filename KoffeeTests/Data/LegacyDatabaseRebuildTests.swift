@@ -1,21 +1,17 @@
 import XCTest
 @testable import Koffee
 import GRDB
-import Combine
-import SwiftUI
 
-// MARK: - Migration Regression Tests
-//
 // Policy (owner-sanctioned 2026-08): legacy schema versions (v1-v7) are no
 // longer migrated forward. DatabaseManager.makeMigrator() registers a single
 // clean-schema migration that DROPS any pre-existing app tables and rebuilds
 // the final schema deterministically — old data is wiped rather than migrated.
 //
-// These tests pin that invariant: any database handed to makeMigrator(), fresh
-// or legacy, ends up at the final schema with working repositories.
+// This pins that invariant: any database handed to makeMigrator(), fresh
+// or legacy, ends up at the final schema.
 
 @MainActor
-final class MigrationRegressionTests: XCTestCase {
+final class LegacyDatabaseRebuildTests: XCTestCase {
 
     /// A database shaped like the pre-v8 schema (missing columns that were only
     /// added by later migrations) must be wiped and rebuilt by makeMigrator().
@@ -69,16 +65,5 @@ final class MigrationRegressionTests: XCTestCase {
         for column in ["compound_uuid", "is_plan_item"] {
             XCTAssertTrue(doseColumns.contains(column), "doses should have \(column) after rebuild")
         }
-    }
-
-    /// Verify that getOrCreate works on the canonical schema.
-    func testProfileGetOrCreateAfterMigration() throws {
-        let db = try DatabaseQueue()
-        try DatabaseManager.makeMigrator().migrate(db)
-
-        let profileRepo = UserProfileRepository(db: db)
-        let profile = try profileRepo.getOrCreate()
-
-        XCTAssertEqual(profile.autoRefreshPlan, true)
     }
 }

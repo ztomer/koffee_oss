@@ -1,6 +1,27 @@
 import SwiftUI
 import Foundation
 
+/// Where one layer is drawn, from its top to its bottom, in the liquid whose surface is at `surfaceY`.
+struct LayerBand {
+    let surfaceY: CGFloat
+    let topY: CGFloat
+    let bottomY: CGFloat
+    let liquidHeight: CGFloat
+}
+
+extension LiquidLayerConfiguration {
+    /// One band per layer, each starting where the one above it ends: the first at the surface, and each
+    /// ending at its own boundary.
+    func bands(surfaceY: CGFloat, liquidHeight: CGFloat) -> [LayerBand] {
+        var topY = surfaceY
+        return layers.map { layer in
+            let bottomY = surfaceY + layer.boundaryHeight * liquidHeight
+            defer { topY = bottomY }
+            return LayerBand(surfaceY: surfaceY, topY: topY, bottomY: bottomY, liquidHeight: liquidHeight)
+        }
+    }
+}
+
 public struct LiquidContainerView<Content: View>: View {
     let fillLevel: CGFloat
     let configuration: LiquidContainerConfiguration
@@ -33,14 +54,6 @@ public struct LiquidContainerView<Content: View>: View {
                     physicsEngine.step(deltaTime: deltaTime)
                 }
 
-                if Int(physicsEngine.internalTime * 30) % 90 == 0 {
-                    let msg = String(format: "LiquidContainerView: time=%.1f accelX=%.3f angle=%.3f",
-                                     physicsEngine.internalTime, physicsEngine.containerAccelX, physicsEngine.surfaceAngle)
-                    if let existing = try? String(contentsOfFile: "/tmp/koffee_debug.log", encoding: .utf8) {
-                        try? (existing + "\n" + msg).write(toFile: "/tmp/koffee_debug.log", atomically: true, encoding: .utf8)
-                    }
-                }
-
                 let currentTime = physicsEngine.internalTime
                 physicsEngine.targetFillLevel = min(max(fillLevel, 0), configuration.maxFillRatio)
                 let animatedFill = min(max(physicsEngine.animatedFillLevel, 0), configuration.maxFillRatio)
@@ -50,29 +63,8 @@ public struct LiquidContainerView<Content: View>: View {
                 guard liquidHeight > 5 else { return }
 
                 let layers = configuration.layerConfiguration.layers
-
-                var layerBoundaries: [CGFloat] = []
-                for layer in layers {
-                    layerBoundaries.append(layer.boundaryHeight * liquidHeight)
-                }
-
-                for (layerIndex, layer) in layers.enumerated() {
-                    let layerTopY: CGFloat
-                    let layerBottomY: CGFloat
-
-                    if layerIndex == 0 {
-                        layerTopY = surfaceY
-                        layerBottomY = surfaceY + layerBoundaries[0]
-                    } else {
-                        layerTopY = surfaceY + layerBoundaries[layerIndex - 1]
-                        layerBottomY = surfaceY + layerBoundaries[layerIndex]
-                    }
-
-                    let layerTopHeight = layerBottomY - layerTopY
-                    guard layerTopHeight > 1 else { continue }
-
-                    let band = LayerBand(surfaceY: surfaceY, topY: layerTopY,
-                                         bottomY: layerBottomY, liquidHeight: liquidHeight)
+                let bands = configuration.layerConfiguration.bands(surfaceY: surfaceY, liquidHeight: liquidHeight)
+                for (layerIndex, (layer, band)) in zip(layers, bands).enumerated() where band.bottomY - band.topY > 1 {
                     renderLiquidLayer(
                         context: context,
                         size: size,
@@ -105,13 +97,6 @@ public struct LiquidContainerView<Content: View>: View {
     }
 
     /// Vertical placement of one layer within the container.
-    private struct LayerBand {
-        let surfaceY: CGFloat
-        let topY: CGFloat
-        let bottomY: CGFloat
-        let liquidHeight: CGFloat
-    }
-
     private func renderLiquidLayer(
         context: GraphicsContext,
         size: CGSize,

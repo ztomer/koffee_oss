@@ -42,7 +42,7 @@ struct DashboardView: View {
     }
 
     var pendingCaffeine: Double {
-        appState.pendingPlanItemsByCompound("caffeine").reduce(0) { $0 + $1.doseMg }
+        appState.pendingPlanItemsTodayByCompound("caffeine").reduce(0) { $0 + $1.doseMg }
     }
 
     var liquidConfiguration: LiquidContainerConfiguration {

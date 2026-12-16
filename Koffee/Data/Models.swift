@@ -2,39 +2,6 @@ import Foundation
 
 // MARK: - PK Curve Generation
 
-private enum PKConstants {
-    static let confidenceVariance: Double = 0.15
-    static let highConfidenceZScore: Double = 1.96
-    static let standardConfidenceZScore: Double = 1.645
-    static let highConfidenceThreshold: Double = 0.9
-}
-
-func generateCurvePoints(
-    doses: [(Date, Double)],
-    from startTime: Date,
-    to endTime: Date,
-    metabolism: MetabolismRate = .medium
-) -> [PKCurvePoint] {
-    var points: [PKCurvePoint] = []
-    var currentTime = startTime
-
-    while currentTime <= endTime {
-        let level = calculateCaffeineLevel(doses: doses, at: currentTime, metabolism: metabolism)
-        let band = calculateConfidenceBand(doses: doses, at: currentTime, metabolism: metabolism)
-
-        points.append(PKCurvePoint(
-            time: currentTime,
-            expected: level,
-            upper: band.upper,
-            lower: band.lower
-        ))
-
-        currentTime = currentTime.addingTimeInterval(1800)
-    }
-
-    return points
-}
-
 func calculateCaffeineLevel(
     doses: [(Date, Double)],
     at targetTime: Date,
@@ -99,26 +66,6 @@ func projectBedtimeCaffeine(
     }
 
     return calculateCaffeineLevel(doses: adjustedDoses, at: adjustedSleepTime, metabolism: metabolism)
-}
-
-func calculateConfidenceBand(
-    doses: [(Date, Double)],
-    at targetTime: Date,
-    confidenceLevel: Double = 0.95,
-    metabolism: MetabolismRate = .medium
-) -> (expected: Double, upper: Double, lower: Double) {
-    let expected = calculateCaffeineLevel(doses: doses, at: targetTime, metabolism: metabolism)
-
-    let variance = expected * PKConstants.confidenceVariance
-    let zScore = confidenceLevel > PKConstants.highConfidenceThreshold
-        ? PKConstants.highConfidenceZScore
-        : PKConstants.standardConfidenceZScore
-
-    return (
-        expected: expected,
-        upper: min(expected + (variance * zScore), expected * 2),
-        lower: max(expected - (variance * zScore), 0)
-    )
 }
 
 func calculateOptimalFocusWindow(

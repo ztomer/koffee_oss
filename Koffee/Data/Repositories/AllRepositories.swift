@@ -67,22 +67,4 @@ final class DailyPlanRepository {
         reload()
     }
 
-    func itemsForDay(_ date: Date) throws -> [DailyPlanItemModel] {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: date)
-        let end = calendar.date(byAdding: .day, value: 1, to: start)!
-
-        let results = try db.read { db in
-            try DailyPlanItemModel
-                .filter(SQLRequest(sql: "scheduled_time >= ? AND scheduled_time < ?", arguments: [start, end]))
-                .fetchAll(db)
-        }
-        return results.sorted { $0.scheduledTime < $1.scheduledTime }
-    }
-
-    func deleteAllForDay(_ dayKey: String) throws {
-        try db.write { db in
-            _ = try DailyPlanItemModel.filter(Column("day_key") == dayKey).deleteAll(db)
-        }
-    }
 }

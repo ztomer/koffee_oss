@@ -2,18 +2,6 @@ import Foundation
 import Combine
 import GRDB
 
-enum AppError: Error, LocalizedError {
-    case database(RepositoryError)
-    case unknown(Error)
-
-    var errorDescription: String? {
-        switch self {
-        case .database(let repoError): return repoError.localizedDescription
-        case .unknown(let error): return error.localizedDescription
-        }
-    }
-}
-
 struct DailySummary: Equatable {
     let date: Date
     let totalCaffeineMg: Double
@@ -41,15 +29,6 @@ final class QueryService {
         (try? doseRepo.dosesForDate(date)).map { sumCaffeine($0) } ?? 0
     }
 
-    func caffeineCurveForDay(_ date: Date) -> [(time: Date, cumulativeMg: Double)] {
-        guard let doses = try? doseRepo.dosesForDate(date) else { return [] }
-        let sorted = doses.sorted { $0.timestamp < $1.timestamp }
-        var cumulative: Double = 0
-        return sorted.map { dose in
-            cumulative += dose.caffeineMg
-            return (dose.timestamp, cumulative)
-        }
-    }
 }
 
 @MainActor
@@ -94,14 +73,6 @@ final class AppState: ObservableObject {
         return sensitivity.dailyCeilingMg
     }
 
-    var effectiveWakeTime: Date {
-        profile?.wakeTime ?? DateHelper.date(bySettingHour: 7, minute: 0, second: 0, of: DateHelper.now)!
-    }
-
-    var effectiveSleepTime: Date {
-        profile?.sleepTime ?? DateHelper.date(bySettingHour: 23, minute: 0, second: 0, of: DateHelper.now)!
-    }
-
     // MARK: - PK Levels
     // Update PK-based caffeine levels
     func updateCaffeineLevels() {
@@ -113,20 +84,21 @@ final class AppState: ObservableObject {
         let now = DateHelper.now
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart)!
 
         // Only use today's doses — through the ruled dose set (L4): planned + logged,
         // deduplicated. A pending plan item whose cup was already logged counts once
         // (its dose), and a pending cup ahead of now contributes nothing until its
         // scheduled time, because the decay core skips doses beyond the instant asked.
         // Read the repo's live rows, not the cached `doses` — the Combine sink is async.
-        let todayDoses = doseRepo.doses.filter { $0.timestamp >= todayStart }
+        let todayDoses = doseRepo.doses.filter { $0.timestamp >= todayStart && $0.timestamp < tomorrow }
         let ruledSet = effectiveDoseSet(
             loggedDoses: todayDoses,
             pendingPlanItems: planRepo.items.filter { item in
                 item.compoundUuid == "caffeine" &&
                 item.status == .pending &&
                 item.scheduledTime >= todayStart &&
-                item.scheduledTime < todayStart.addingTimeInterval(86400)
+                item.scheduledTime < tomorrow
             }
         )
         let doses = ruledSet.compactMap { dose -> (Date, Double)? in
@@ -158,6 +130,8 @@ final class AppState: ObservableObject {
     }
 
     private func calculateToleranceAlert() -> ToleranceAlert? {
+        // The repository's live rows, as above.
+        let doses = doseRepo.doses
         guard !doses.isEmpty else { return nil }
 
         let calendar = Calendar.current
@@ -202,7 +176,6 @@ final class AppState: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     var todayDoses: [DoseModel] { (try? doseRepo.dosesForDate(DateHelper.now)) ?? [] }
-    var todayPlanItems: [DailyPlanItemModel] { planRepo.items }
 
     init(
         profileRepo: UserProfileRepository,
@@ -232,6 +205,7 @@ final class AppState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] profile in
                 self?.profile = profile
+                self?.updateCaffeineLevels()
             }
             .store(in: &cancellables)
 
@@ -260,11 +234,8 @@ final class AppState: ObservableObject {
             .sink { [weak self] items in
                 debugLog("planRepo.$items received: \(items.count) items")
                 self?.dailyPlanItems = items
+                self?.updateCaffeineLevels()
             }
             .store(in: &cancellables)
     }
-
-    /// Fallback summary when the query service is unavailable mid-teardown.
-    static let emptySummary = DailySummary(
-        date: DateHelper.now, totalCaffeineMg: 0, doseCount: 0)
 }

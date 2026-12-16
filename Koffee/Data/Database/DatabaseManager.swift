@@ -31,26 +31,24 @@ final class DatabaseManager {
         isTestingProcess || RenderHarness.isRendering
     }
 
-    /// A process that must not touch the user's file gets a scratch database of its own.
-    ///
-    /// The suite reaches this singleton (through `AppState+DailyPlan`'s `dbWrite` and
-    /// `BeverageManager`), and the gate runs the suite on every push — so while `dbURL` was the
-    /// user's file, a push read and wrote the user's own database.
-    static let dbURL: URL = usesScratchDatabase
-        ? FileManager.default.temporaryDirectory
-            .appendingPathComponent("koffee-scratch-\(ProcessInfo.processInfo.processIdentifier).sqlite")
-        : appSupportDatabaseURL
+    /// Where a store lives: the user's file for the app, and nowhere for a process that must not touch it
+    /// (the gate runs the suite on every push). Such a process gets an empty store in memory, so it has no
+    /// file to leave behind either.
+    static func databaseURL(scratch: Bool) -> URL? {
+        scratch ? nil : appSupportDatabaseURL
+    }
 
     private init() {}
 
     func open() async throws {
         if dbQueue != nil { return }
 
-        dbQueue = try DatabaseQueue(path: DatabaseManager.dbURL.path)
+        let url = DatabaseManager.databaseURL(scratch: DatabaseManager.usesScratchDatabase)
+        dbQueue = try url.map { try DatabaseQueue(path: $0.path) } ?? DatabaseQueue()
 
         try migrator().migrate(dbQueue!)
         isReady = true
-        debugLog("[DatabaseManager] Opened at \(DatabaseManager.dbURL.path)")
+        debugLog("[DatabaseManager] Opened at \(url?.path ?? "a scratch store in memory")")
     }
 
     func queue() -> DatabaseQueue {

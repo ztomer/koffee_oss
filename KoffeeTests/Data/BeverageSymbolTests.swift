@@ -1,34 +1,10 @@
 import XCTest
-@testable import Koffee
-import GRDB
-import Combine
-import SwiftUI
 import AppKit
+@testable import Koffee
 
-// MARK: - UI Component Tests
-
+/// The picture beside each drink.
 @MainActor
-final class UIComponentTests: XCTestCase {
-
-    func testCaffeineCompoundHasOptimalDoseMg() {
-        XCTAssertGreaterThan(NootropicCompound.caffeine.optimalDoseMg, 0, "Caffeine should have a valid dose")
-    }
-
-    func testCaffeineCompoundHasHalfLifeHours() {
-        XCTAssertGreaterThan(NootropicCompound.caffeine.halfLifeHours, 0, "Caffeine should have valid half-life")
-    }
-
-    func testCaffeineCompoundProperties() {
-        let caffeine = NootropicCompound.caffeine
-        XCTAssertEqual(caffeine.optimalDoseMg, 95)
-        XCTAssertEqual(caffeine.halfLifeHours, 5.0)
-        XCTAssertFalse(caffeine.requiresFastedState)
-    }
-
-    func testCaffeineIsOnlyCompound() {
-        XCTAssertEqual(NootropicCompound.allCases, [.caffeine])
-    }
-
+final class BeverageSymbolTests: XCTestCase {
     func testBeverageSymbolNameMapsByCategory() {
         func symbol(for category: String) -> String {
             BeverageModel(name: "X", caffeineMg: 10, category: category, icon: category).symbolName

@@ -68,4 +68,16 @@ final class CurveDoseMagnitudeTests: XCTestCase {
             "the chart and the bedtime projection disagree on the same dose"
         )
     }
+
+    /// The other filter that stood here dropped a planned cup the caller asked to see. The clock is pinned
+    /// before the cup, which is when it matters.
+    func test_a_cup_planned_for_later_today_is_on_the_curve() throws {
+        let noon = RenderHarness.defaultInstant
+        DateHelper.pinnedNow = noon
+        defer { DateHelper.pinnedNow = nil }
+        let evening = noon.addingTimeInterval(6 * 3600)
+        let points = generateUnifiedCurvePoints(doses: [(evening, 95)], from: noon, to: evening)
+        XCTAssertEqual(points.first?.totalLevel, 0)
+        XCTAssertEqual(try XCTUnwrap(points.last).totalLevel, 95, accuracy: 0.001)
+    }
 }

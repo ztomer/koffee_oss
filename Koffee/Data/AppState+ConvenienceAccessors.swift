@@ -35,47 +35,12 @@ extension AppState {
         }
     }
 
-func pendingPlanItemsByCompound(_ compoundUuid: String) -> [DailyPlanItemModel] {
-        let today = DateHelper.startOfDay()
-        let tomorrow = DateHelper.calendar.date(byAdding: .day, value: 1, to: today)!
-        return dailyPlanItems.filter {
-            $0.compoundUuid == compoundUuid &&
-            $0.status == .pending &&
-            $0.scheduledTime >= today &&
-            $0.scheduledTime < tomorrow
-        }
-    }
-
-    func pendingPlanItemsByStatus(_ status: PlanItemStatus) -> [DailyPlanItemModel] {
-        let today = DateHelper.startOfDay()
-        let tomorrow = DateHelper.calendar.date(byAdding: .day, value: 1, to: today)!
-        return dailyPlanItems.filter {
-            $0.status == status &&
-            $0.scheduledTime >= today &&
-            $0.scheduledTime < tomorrow
-        }
-    }
-
     func pendingPlanItemsTodayByCompound(_ compoundUuid: String) -> [DailyPlanItemModel] {
         let today = DateHelper.startOfDay()
         let tomorrow = DateHelper.calendar.date(byAdding: .day, value: 1, to: today)!
         return dailyPlanItems.filter {
             $0.compoundUuid == compoundUuid &&
             $0.status == .pending &&
-            $0.scheduledTime >= today &&
-            $0.scheduledTime < tomorrow
-        }
-    }
-
-    func pendingPlanItemsByCompoundToday(_ compoundUuid: String) -> [DailyPlanItemModel] {
-        pendingPlanItemsTodayByCompound(compoundUuid)
-    }
-
-    var visiblePlanItems: [DailyPlanItemModel] {
-        let today = DateHelper.startOfDay()
-        let tomorrow = DateHelper.calendar.date(byAdding: .day, value: 1, to: today)!
-        return dailyPlanItems.filter {
-            $0.status != .optimizedAway &&
             $0.scheduledTime >= today &&
             $0.scheduledTime < tomorrow
         }

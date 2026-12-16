@@ -33,10 +33,6 @@ enum DateHelper {
         calendar.startOfDay(for: date)
     }
 
-    static func endOfDay(for date: Date = DateHelper.now) -> Date {
-        calendar.date(byAdding: .day, value: 1, to: startOfDay(for: date))!
-    }
-
     static func date(byAddingMinute value: Int, to date: Date) -> Date? {
         calendar.date(byAdding: .minute, value: value, to: date)
     }

@@ -8,11 +8,6 @@ import GRDB
 /// schema path. Never hand-roll fixture SQL here: drifted copies of this schema
 /// are what produced the `doses.compound_uuid` / `notifications_enabled`
 /// failures (fixed 2026-08).
-///
-/// Usage:
-///   let testDB = TestDatabase()
-///   let appState = testDB.makeAppState()
-///   // ... test code ...
 @MainActor
 final class TestDatabase {
     let db: DatabaseQueue
@@ -37,5 +32,11 @@ final class TestDatabase {
             beverageRepo: beverageRepo,
             planRepo: planRepo
         )
+    }
+
+    /// Runs the main queue until everything sent to it so far has been delivered, which is how the
+    /// repositories' rows reach the app's published state.
+    func deliver() async {
+        for _ in 0..<3 { await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } } }
     }
 }

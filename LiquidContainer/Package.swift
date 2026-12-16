@@ -20,10 +20,6 @@ let package = Package(
                 .copy("default_config.json"),
                 .copy("liquid_config.json")
             ]
-        ),
-        .testTarget(
-            name: "LiquidContainerTests",
-            dependencies: ["LiquidContainer"]
         )
     ]
 )
