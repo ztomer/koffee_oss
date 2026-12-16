@@ -3,14 +3,18 @@ import Charts
 
 /// Caffeine timeline chart: current level, bedtime projection, safe-limit
 /// rule and optimal focus window. All values derive from THE ruled dose set
-/// (L4): logged caffeine doses plus today's pending caffeine plan items,
-/// deduplicated when the planned dose was already logged (`effectiveDoseSet`).
+/// (L4) as `AppState.activeDoses` holds it, at the instant `AppState`'s own
+/// figures are for.
 struct CaffeineTimelineChart: View {
     let doses: [Dose]
     let wakeTime: Date
     let sleepTime: Date
     let safeLimit: Double
     let metabolism: MetabolismRate
+    /// The instant the row is for. An input, so SwiftUI draws the row again when it moves; nil reads the clock.
+    var instant: Date?
+
+    private var now: Date { instant ?? DateHelper.now }
 
     @State private var selectedTime: Date?
 
@@ -22,8 +26,9 @@ struct CaffeineTimelineChart: View {
     }
 
     private var focusWindow: FocusWindow? {
-        guard !doseTuples.isEmpty else { return nil }
-        return calculateOptimalFocusWindow(doses: doseTuples, threshold: 50)
+        calculateOptimalFocusWindow(
+            doses: doseTuples, threshold: 50, from: DateHelper.startOfDay(for: wakeTime)
+        )
     }
 
     private var unifiedData: [UnifiedCurvePoint] {
@@ -201,21 +206,17 @@ struct CaffeineTimelineChart: View {
         return chartData.max { $0.mg < $1.mg }?.time
     }
 
-    /// The row's "Current Caffeine" value: the curve at the one clock door. Exposed rather than
-    /// private so a test can assert it, like `peakInstant`.
+    /// The row's "Current Caffeine" value: the curve's level at this instant, the figure the tank and the
+    /// menu bar show. It used to be the next of the curve's half-hour samples, up to 7% under them, and
+    /// before the wake time the level at waking. Exposed so a test can assert it, like `peakInstant`.
     var currentCaffeine: Double {
-        let now = DateHelper.now
-        let currentData = chartData.first { $0.time >= now } ?? chartData.last
-        return currentData?.mg ?? 0
+        calculateCaffeineLevel(doses: doseTuples, at: now, metabolism: metabolism)
     }
 
     /// The row's "At Bedtime" value: THE funnel at this day's bedtime, not the curve.
     ///
-    /// L4 (owner-ruled): the row used to read the curve's value at `sleepTime`, which is
-    /// `projectBedtimeCaffeine` with its day-boundary rule stripped out — for a plan item landed
-    /// exactly at wake the two differ (the curve counts it decaying today; the funnel moves it to
-    /// the coming day), and the dashboard then carried two bedtime numbers. One bedtime number:
-    /// the row calls the funnel, the banner calls the funnel, the tank calls the funnel.
+    /// L4 (owner-ruled): one bedtime number. The row calls the funnel, the banner calls the funnel,
+    /// the menu bar calls the funnel.
     /// Exposed rather than private so a test can assert the value, like `currentCaffeine`.
     var bedtimeCaffeineLevel: Double {
         projectBedtimeCaffeine(
@@ -229,8 +230,8 @@ struct CaffeineTimelineChart: View {
     private var currentStatusView: some View {
         let bedtimeCaffeine = bedtimeCaffeineLevel
 
-        let peakTime = peakInstant ?? DateHelper.now
-        let isPeakPast = peakTime < DateHelper.now
+        let peakTime = peakInstant ?? now
+        let isPeakPast = peakTime < now
 
         return HStack(spacing: 16) {
             VStack(alignment: .leading) {

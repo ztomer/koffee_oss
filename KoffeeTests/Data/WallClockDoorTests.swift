@@ -36,9 +36,8 @@ final class WallClockDoorTests: XCTestCase {
         var problems: [String] = []
         var mentioned: [String: Int] = [:]
 
-        for file in try swiftFiles(under: root.appendingPathComponent("Koffee")) {
-            let relative = file.path.replacingOccurrences(of: root.path + "/", with: "")
-            let source = try String(contentsOf: file, encoding: .utf8)
+        for relative in swiftFiles(under: "Koffee", of: root) {
+            let source = try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
 
             for (index, line) in source.components(separatedBy: .newlines).enumerated() {
                 // Code, not prose: a comment that says "reads `now` rather than calling `Date()`" is
@@ -76,10 +75,12 @@ final class WallClockDoorTests: XCTestCase {
         )
     }
 
-    private func swiftFiles(under directory: URL) throws -> [URL] {
-        guard let walk = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil) else {
-            return []
-        }
-        return walk.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+    /// Paths from `root`, as the enumerator itself gives them. They used to be cut out of absolute ones,
+    /// which a checkout under /tmp spells two ways (`/tmp` and `/private/tmp`), so nothing matched there.
+    private func swiftFiles(under directory: String, of root: URL) -> [String] {
+        let walk = FileManager.default.enumerator(atPath: root.appendingPathComponent(directory).path)
+        return (walk?.compactMap { $0 as? String } ?? [])
+            .filter { $0.hasSuffix(".swift") }
+            .map { "\(directory)/\($0)" }
     }
 }

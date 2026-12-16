@@ -6,6 +6,21 @@ commit changed.
 
 ## Unreleased
 
+**The level is right for the time it is.** The menu bar, the toolbar and the tank were worked out only when
+you logged something, so a morning's level stayed up all day and yesterday's figures stayed after midnight.
+They now fall with the clock, and are right as soon as the Mac wakes. Koffee looks again when the number
+shown is due to change, once every few minutes after a coffee, and not before.
+
+**Midnight no longer clears your caffeine.** A cup at 23:00 was gone from the level at 00:00. Every cup still
+in you counts now, in the level, the chart and the bedtime projection; only today's total starts over. A cup
+at your wake time counts at bedtime as well, about 10 mg of a 95 mg one.
+
+**An open Koffee starts a new day by itself.** The day's plan and tonight's bedtime used to wait for the
+next launch.
+
+**The toolbar shows the level now, not the day's total**, the same figure as the tank, the menu bar and the
+chart. The chart's own figure could be up to half an hour ahead of them.
+
 **A cup tapped across midnight is one cup.** Approving a planned cup before midnight and again after it
 failed, and skipping it after midnight left its dose in the log. The dose now belongs to the cup, whatever
 day the second tap falls on.

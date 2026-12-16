@@ -19,8 +19,6 @@ struct DashboardView: View {
     @ObservedObject var physicsEngine: SharedPhysicsEngine
     let window: NSWindow?
 
-    @State private var caffeineAtBedtime: Double = 0
-    @State private var caffeineFreeAt: Date?
     @State private var bubbleStates: [BubbleState] = dashboardBubbles(count: 30, seed: RenderHarness.bubbleSeedWhenRendering)
     @State private var lastDoseCount: Int = 0
     @State private var lastBubbleBucket: Int = -1
@@ -36,14 +34,8 @@ struct DashboardView: View {
         appState.currentCaffeineLevel / 400.0
     }
 
-// Use single source of truth from AppState instead of recalculating
-    var currentCaffeine: Double {
-        appState.todayCaffeineTotal
-    }
-
-    var pendingCaffeine: Double {
-        appState.pendingPlanItemsTodayByCompound("caffeine").reduce(0) { $0 + $1.doseMg }
-    }
+    /// Bedtime projection comes from AppState, like every other surface's.
+    private var caffeineAtBedtime: Double { appState.caffeineAtBedtime }
 
     var liquidConfiguration: LiquidContainerConfiguration {
         // A render draws one instant, so the liquid's timeline is paused for it: otherwise
@@ -51,31 +43,6 @@ struct DashboardView: View {
         var configuration = LiquidContainerConfiguration.coffee
         configuration.animates = !RenderHarness.isRendering
         return configuration
-    }
-
-    var activeStimulantLoad: Double {
-        let now = DateHelper.now
-
-        var load: Double = 0
-        let todayDoses = appState.dosesForDate(now)
-
-        // The ruled dose set (L4): a pending plan item whose cup was already logged
-        // (dose id == plan item id) is one cup, not two.
-        load += effectiveDoseSet(
-            loggedDoses: todayDoses,
-            pendingPlanItems: appState.pendingPlanItemsTodayByCompound("caffeine")
-        ).reduce(0) { $0 + $1.amount }
-
-        return load
-    }
-
-    private var compositeDoses: [Dose] {
-        // The ruled dose set (L4) applies to the curve too: planned + logged,
-        // deduplicated when the planned dose was already logged.
-        effectiveDoseSet(
-            loggedDoses: appState.dosesForDate(DateHelper.now),
-            pendingPlanItems: appState.pendingPlanItemsToday
-        )
     }
 
     var body: some View {
@@ -103,7 +70,6 @@ struct DashboardView: View {
         }
         .onAppear {
             debugLog("DashboardView onAppear - physicsEngine.engine.containerAccelX=\(physicsEngine.engine.containerAccelX)")
-            updateCaffeineLevel()
             lastDoseCount = appState.doses.count
             rescaleBubbles(force: true)
         }
@@ -132,18 +98,6 @@ struct DashboardView: View {
         .onChange(of: fillRatio) { _, _ in
             rescaleBubbles()
         }
-        .onChange(of: appState.doses) { _, _ in
-            updateCaffeineLevel()
-        }
-        .onChange(of: appState.profile) { _, _ in
-            updateCaffeineLevel()
-        }
-        .onChange(of: appState.profile?.stackCompounds) { _, _ in
-            updateCaffeineLevel()
-        }
-        .onChange(of: appState.dailyPlanItems) { _, _ in
-            updateCaffeineLevel()
-        }
     }
 
     // MARK: - Oracle Banner
@@ -163,7 +117,7 @@ struct DashboardView: View {
     /// chart draws (L4) and on the same decay model, so it is the curve's own answer
     /// rather than a second caffeine number.
     private var caffeineFreeForecast: String? {
-        caffeineFreeLine(freeAt: caffeineFreeAt, now: DateHelper.now)
+        caffeineFreeLine(freeAt: appState.caffeineFreeAt, now: appState.figuresAt)
     }
 
     // MARK: - Caffeine HUD
@@ -176,7 +130,7 @@ struct DashboardView: View {
             GridItem(.fixed(largeSize))
         ], spacing: 12) {
             CaffeineMeterView(
-                level: currentCaffeine,
+                level: appState.todayCaffeineTotal,
                 safeLimit: appState.dailyCaffeineLimit
             )
             .frame(width: largeSize, height: largeSize)
@@ -219,15 +173,21 @@ struct DashboardView: View {
 
     // MARK: - Hero Section (Chart)
 
+    /// Exposed so a test can hold its figures against the tank's.
+    var timeline: CaffeineTimelineChart {
+        CaffeineTimelineChart(
+            doses: appState.activeDoses,
+            wakeTime: appState.wakingDay.wake,
+            sleepTime: appState.wakingDay.bedtime,
+            safeLimit: safeLimit,
+            metabolism: appState.metabolism,
+            instant: appState.figuresAt
+        )
+    }
+
     private var heroSection: some View {
         VStack(spacing: 8) {
-            CaffeineTimelineChart(
-                doses: compositeDoses,
-                wakeTime: appState.profile?.wakeTime ?? Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: DateHelper.now)!,
-                sleepTime: appState.profile?.sleepTime ?? Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: DateHelper.now)!,
-                safeLimit: safeLimit,
-                metabolism: MetabolismRate(swiftDataValue: appState.profile?.metabolismRate ?? "") ?? .medium
-            )
+            timeline
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -240,26 +200,6 @@ struct DashboardView: View {
                 .stroke(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
-    }
-
-    private func updateCaffeineLevel() {
-        // The banner passes the funnel the ruled dose set (L4): planned + logged,
-        // deduplicated — the funnel takes the composite set, so this number and the
-        // chart's stat row are the same projection of the same day.
-        let ruledSet = effectiveDoseSet(
-            loggedDoses: appState.todayDoses,
-            pendingPlanItems: appState.pendingPlanItemsToday
-        ).compactMap { dose -> (Date, Double)? in
-            guard let time = dose.time else { return nil }
-            return (time, dose.amount)
-        }
-        let wakeTime = appState.profile?.wakeTime ?? DateHelper.now
-        let sleepTime = appState.profile?.sleepTime ?? DateHelper.now
-        let metabolism = MetabolismRate(swiftDataValue: appState.profile?.metabolismRate ?? "") ?? .medium
-        caffeineAtBedtime = projectBedtimeCaffeine(doses: ruledSet, wakeTime: wakeTime, sleepTime: sleepTime, metabolism: metabolism)
-        // P1: the same ruled set, through the same decay model -- so the forecast cannot
-        // disagree with the curve the reader is looking at.
-        caffeineFreeAt = CaffeinePK.caffeineFreeAt(doses: ruledSet, metabolism: metabolism)
     }
 
     private func rescaleBubbles(force: Bool = false) {

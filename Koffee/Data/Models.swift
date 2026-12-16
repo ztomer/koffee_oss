@@ -41,41 +41,33 @@ func calculateCaffeineLevel(
 
 /// THE bedtime-projection funnel. Every surface that shows "caffeine at
 /// bedtime" (toolbar, dashboard oracle, history) must call this — never a
-/// local heuristic. Day-boundary handling: when sleep is at/before wake
-/// (overnight schedule), both move a day forward; doses logged before wake
-/// belong to the coming day.
+/// local heuristic. It is the level at bedtime and nothing else: each dose
+/// decays from the time it was drunk. A sleep time at or before the wake time
+/// is the next day's.
+///
+/// A dose at or before `wakeTime` used to be moved a day ahead, past bedtime,
+/// so a 95 mg cup at wake counted 0 of its 10 mg at 23:00 — and a cup carried
+/// over from the evening before would have counted as drunk again tonight.
 func projectBedtimeCaffeine(
     doses: [(Date, Double)],
     wakeTime: Date,
     sleepTime: Date,
     metabolism: MetabolismRate = .medium
 ) -> Double {
-    var adjustedSleepTime = sleepTime
+    var bedtime = sleepTime
     if sleepTime <= wakeTime {
-        adjustedSleepTime = Calendar.current.date(byAdding: .day, value: 1, to: sleepTime) ?? sleepTime
+        bedtime = Calendar.current.date(byAdding: .day, value: 1, to: sleepTime) ?? sleepTime
     }
-
-    var adjustedDoses: [(Date, Double)] = []
-    for (doseTime, amount) in doses {
-        guard amount > 0 else { continue }
-        var t = doseTime
-        if t <= wakeTime {
-            t = Calendar.current.date(byAdding: .day, value: 1, to: t) ?? t
-        }
-        adjustedDoses.append((t, amount))
-    }
-
-    return calculateCaffeineLevel(doses: adjustedDoses, at: adjustedSleepTime, metabolism: metabolism)
+    return calculateCaffeineLevel(doses: doses, at: bedtime, metabolism: metabolism)
 }
 
+/// The window opened by the first dose from `dayStart` on. Doses before it still count in the level.
 func calculateOptimalFocusWindow(
     doses: [(Date, Double)],
-    threshold: Double = 50.0
+    threshold: Double = 50.0,
+    from dayStart: Date = .distantPast
 ) -> FocusWindow? {
-    guard !doses.isEmpty else { return nil }
-
-    let sortedDoses = doses.sorted { $0.0 < $1.0 }
-    let firstDose = sortedDoses[0]
+    guard let firstDose = doses.filter({ $0.0 >= dayStart }).min(by: { $0.0 < $1.0 }) else { return nil }
 
     let peakTime = firstDose.0.addingTimeInterval(3600)
     let peakLevel = calculateCaffeineLevel(doses: doses, at: peakTime)
@@ -105,9 +97,6 @@ func generateUnifiedCurvePoints(
     metabolism: MetabolismRate = .medium
 ) -> [UnifiedCurvePoint] {
     debugLog("generateUnifiedCurvePoints: \(doses.count) doses, start=\(startTime), end=\(endTime)")
-    for (t, m) in doses {
-        debugLog("  input dose: time=\(t.timeIntervalSince1970), mg=\(m)")
-    }
 
     var points: [UnifiedCurvePoint] = []
     var currentTime = startTime

@@ -75,23 +75,29 @@ extension AppState {
         return tied.max { (lastSeen[$0] ?? .distantPast) < (lastSeen[$1] ?? .distantPast) }
     }
 
-    /// Bedtime projection for the ruled dose set (L4) plus one hypothetical beverage
-    /// dose at `at`. Uses the single decay funnel `projectBedtimeCaffeine`.
+    /// The bedtime projection with one more cup at `at`: the published figure's own doses, through the
+    /// same funnel.
     func projectedBedtimeCaffeine(byAdding beverage: BeverageModel, at: Date = DateHelper.now) -> Double {
         let now = DateHelper.now
-        let ruledSet = effectiveDoseSet(
-            loggedDoses: dosesForDate(now),
-            pendingPlanItems: pendingPlanItemsToday
-        ).compactMap { dose -> (Date, Double)? in
-            guard let time = dose.time else { return nil }
-            return (time, dose.amount)
-        }
-        var combined = ruledSet
-        combined.append((at, Double(beverage.caffeineMg)))
-        let metabolism = MetabolismRate(swiftDataValue: profile?.metabolismRate ?? "") ?? .medium
-        let wakeTime = profile?.wakeTime ?? DateHelper.date(bySettingHour: 7, minute: 0, second: 0, of: now)!
-        let sleepTime = profile?.sleepTime ?? DateHelper.date(bySettingHour: 23, minute: 0, second: 0, of: now)!
-        return projectBedtimeCaffeine(doses: combined, wakeTime: wakeTime, sleepTime: sleepTime, metabolism: metabolism)
+        let active = activeDoseSet(
+            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, metabolism: metabolism
+        )
+        let waking = wakingDay(at: now)
+        return projectBedtimeCaffeine(
+            doses: timedAmounts(active) + [(at, Double(beverage.caffeineMg))],
+            wakeTime: waking.wake, sleepTime: waking.bedtime, metabolism: metabolism
+        )
+    }
+
+    /// What the logged doses left at the bedtime that closed `date`'s day: the one after its last dose,
+    /// with the evening before still counted.
+    func loggedBedtimeCaffeine(for date: Date) -> Double {
+        guard let last = dosesForDate(date).map(\.timestamp).max() else { return 0 }
+        let waking = wakingDay(at: last)
+        return projectBedtimeCaffeine(
+            doses: doses.map { ($0.timestamp, $0.caffeineMg) },
+            wakeTime: waking.wake, sleepTime: waking.bedtime, metabolism: metabolism
+        )
     }
 
     /// Consecutive days with at least one dose, ending today. Data-driven from `doses`.

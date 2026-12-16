@@ -46,6 +46,15 @@ final class AppState: ObservableObject {
     // Single source of truth for active caffeine level (pharmacokinetic-based)
     @Published private(set) var currentCaffeineLevel: Double = 0
     @Published private(set) var caffeineAtBedtime: Double = 0
+    @Published private(set) var caffeineFreeAt: Date?
+    /// The doses those figures count, and the waking day they are for. The chart draws these.
+    @Published private(set) var activeDoses: [Dose] = []
+    @Published private(set) var wakingDay: WakingDay
+    /// The instant the figures are for, and the first one at which any of them is another number.
+    @Published private(set) var figuresAt: Date
+    @Published private(set) var nextFigureChange: Date
+    /// The day last started: its plan made and the profile's times moved onto it.
+    private var day: Date
 
     // MARK: - Computed Properties
     // Computed profile properties - single source of truth
@@ -73,59 +82,61 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - PK Levels
-    // Update PK-based caffeine levels
+
+    /// Works out every figure that depends on what time it is, for this instant, from one set of doses.
     func updateCaffeineLevels() {
-        // Read the repo's live row, not the cached `profile` — the Combine sink
-        // that updates `profile` is async, so a write-then-read in the same
-        // turn (a test, a launch) would see nil and skip the whole update.
-        guard let profile = profileRepo.profile else { return }
-
+        // The repositories' live rows, not the cached `profile` and `doses`: the Combine sinks that
+        // update those are async, so a write-then-read in the same turn would see the old ones.
         let now = DateHelper.now
-        let calendar = Calendar.current
-        let todayStart = calendar.startOfDay(for: now)
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart)!
-
-        // Only use today's doses — through the ruled dose set (L4): planned + logged,
-        // deduplicated. A pending plan item whose cup was already logged counts once
-        // (its dose), and a pending cup ahead of now contributes nothing until its
-        // scheduled time, because the decay core skips doses beyond the instant asked.
-        // Read the repo's live rows, not the cached `doses` — the Combine sink is async.
-        let todayDoses = doseRepo.doses.filter { $0.timestamp >= todayStart && $0.timestamp < tomorrow }
-        let ruledSet = effectiveDoseSet(
-            loggedDoses: todayDoses,
-            pendingPlanItems: planRepo.items.filter { item in
-                item.compoundUuid == "caffeine" &&
-                item.status == .pending &&
-                item.scheduledTime >= todayStart &&
-                item.scheduledTime < tomorrow
-            }
+        let metabolism = self.metabolism
+        let waking = wakingDay(at: now)
+        let active = activeDoseSet(
+            loggedDoses: doseRepo.doses, planItems: planRepo.items, now: now, metabolism: metabolism
         )
-        let doses = ruledSet.compactMap { dose -> (Date, Double)? in
-            guard let time = dose.time else { return nil }
-            return (time, dose.amount)
-        }
+        let doses = timedAmounts(active)
 
-        debugLog("updateCaffeineLevels: \(doses.count) doses today")
-        for (t, m) in doses {
-            debugLog("  dose: time=\(t.timeIntervalSince1970), mg=\(m)")
-        }
-
-        // Current active caffeine level (same decay core as the chart)
-        let metabolism = MetabolismRate(swiftDataValue: profile.metabolismRate) ?? .medium
+        figuresAt = now
+        wakingDay = waking
+        activeDoses = active
+        todaySummary = queryService.summaryForDate(now)
+        todayCaffeineTotal = todaySummary.totalCaffeineMg
         currentCaffeineLevel = calculateCaffeineLevel(doses: doses, at: now, metabolism: metabolism)
-        debugLog("  currentCaffeineLevel = \(currentCaffeineLevel)")
-
-        // Caffeine at bedtime (shared funnel with dashboard + history)
         caffeineAtBedtime = projectBedtimeCaffeine(
-            doses: doses,
-            wakeTime: profile.wakeTime,
-            sleepTime: profile.sleepTime,
-            metabolism: metabolism
+            doses: doses, wakeTime: waking.wake, sleepTime: waking.bedtime, metabolism: metabolism
         )
-        debugLog("  caffeineAtBedtime = \(caffeineAtBedtime)")
-
-        // Check for tolerance build-up (caffeine cycling)
+        caffeineFreeAt = CaffeinePK.caffeineFreeAt(doses: doses, metabolism: metabolism)
         toleranceAlert = calculateToleranceAlert()
+
+        let calendar = DateHelper.calendar
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? waking.end
+        let levelChange = CaffeinePK.nextLevelChange(doses: doses, after: now, metabolism: metabolism)
+        nextFigureChange = min(levelChange ?? midnight, midnight, waking.end)
+        debugLog("updateCaffeineLevels: \(doses.count) doses, level \(currentCaffeineLevel), bedtime \(caffeineAtBedtime)")
+    }
+
+    /// The clock has moved: a minute, a night's sleep or a day. A new day starts as a launch starts it.
+    func followClock() {
+        let today = DateHelper.startOfDay()
+        if today != day {
+            do {
+                try startDay()
+                day = today
+            } catch {
+                // The next figure change tries again.
+                debugLog("followClock: the new day was not stored: \(error)")
+            }
+        }
+        updateCaffeineLevels()
+    }
+
+    /// The user's waking day around `instant`, with the default hours until there is a profile.
+    func wakingDay(at instant: Date) -> WakingDay {
+        let stored = ProfileDayRoll.profileToStore(existing: profileRepo.profile, day: instant)
+        return WakingDay(wakeTime: stored.wakeTime, sleepTime: stored.sleepTime, at: instant)
+    }
+
+    var metabolism: MetabolismRate {
+        MetabolismRate(swiftDataValue: profileRepo.profile?.metabolismRate ?? "") ?? .medium
     }
 
     private func calculateToleranceAlert() -> ToleranceAlert? {
@@ -193,9 +204,15 @@ final class AppState: ObservableObject {
         self.beverages = beverageRepo.beverages
         debugLog("AppState.init: planRepo.items = \(planRepo.items.count)")
         self.dailyPlanItems = planRepo.items
-        self.todaySummary = queryService.summaryForDate(DateHelper.now)
-        self.todayCaffeineTotal = queryService.totalCaffeineForDay(DateHelper.now)
+        let now = DateHelper.now
+        self.todaySummary = queryService.summaryForDate(now)
+        self.todayCaffeineTotal = queryService.totalCaffeineForDay(now)
+        self.wakingDay = WakingDay(wakeTime: now, sleepTime: now, at: now)
+        self.figuresAt = now
+        self.nextFigureChange = now
+        self.day = DateHelper.startOfDay(for: now)
 
+        updateCaffeineLevels()
         startObserving()
     }
 
@@ -211,13 +228,8 @@ final class AppState: ObservableObject {
         doseRepo.$doses
             .receive(on: DispatchQueue.main)
             .sink { [weak self] doses in
-                guard let self = self else { return }
-                self.doses = doses
-                self.todaySummary = self.queryService.summaryForDate(DateHelper.now)
-                self.todayCaffeineTotal = self.queryService.totalCaffeineForDay(DateHelper.now)
-
-                // Update PK-based caffeine levels
-                self.updateCaffeineLevels()
+                self?.doses = doses
+                self?.updateCaffeineLevels()
             }
             .store(in: &cancellables)
 

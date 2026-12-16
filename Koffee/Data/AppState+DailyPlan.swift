@@ -6,6 +6,15 @@ import GRDB
 extension AppState {
     // MARK: - Daily Plan Management
 
+    /// What a launch does for its day, for an app left open over midnight: the profile's wake and sleep
+    /// times move onto today, and today gets its plan.
+    func startDay() throws {
+        if let profile = profileRepo.profile {
+            try profileRepo.save(ProfileDayRoll.profileToStore(existing: profile, day: DateHelper.now))
+        }
+        try refreshDailyPlan()
+    }
+
     func refreshDailyPlan() throws {
         // The repository's row, not the published `profile`: that one arrives a main-queue turn later, so a
         // profile saved in this turn would be planned from its old values.

@@ -80,6 +80,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var window: KoffeeWindow!
     private var menuBarController: MenuBarManager?
     private var appState: AppState!
+    private var figureClock: FigureClock?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = KoffeeWindow(
@@ -172,6 +173,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
                 try appState.refreshDailyPlan()
                 debugLog("STEP 13: Daily plan refreshed, plan items: \(appState.dailyPlanItems.count)")
+
+                figureClock = FigureClock(appState: appState)
 
                 for item in appState.dailyPlanItems {
                     debugLog("  PLAN ITEM: \(item.id) \(item.compoundName) \(item.dayKey)")

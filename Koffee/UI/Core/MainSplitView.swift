@@ -48,8 +48,9 @@ struct MainSplitView: View {
         appState.safeCaffeineLimit
     }
 
+    /// The level now, the tank's and the menu bar's. This was the day's total, with nothing to say so.
     var currentCaffeine: Double {
-        appState.todayCaffeineTotal
+        appState.currentCaffeineLevel
     }
 
     var pendingCaffeineTotal: Double {
@@ -66,7 +67,7 @@ struct MainSplitView: View {
 
     var statusHeaderView: some View {
         HStack(spacing: 6) {
-            Text("\(Int(currentCaffeine))mg")
+            Text("Now \(Int(currentCaffeine))mg")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.orange)
 

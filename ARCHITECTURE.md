@@ -77,6 +77,9 @@ KoffeeTests/                        # Every test, the tank's included
 | `NootropicCompound` | Data | Caffeine-only compound enum (PK constants, timing) |
 | `projectBedtimeCaffeine` | Data/Models.swift | THE bedtime funnel every surface must call |
 | `calculateCaffeineLevel` | Data/Models.swift | Half-life decay core |
+| `activeDoseSet` | Data/DoseSet.swift | The doses that still count now, from any day |
+| `CaffeinePK.nextLevelChange` | Domain/CaffeinePK.swift | When the shown whole milligram is next another one |
+| `WakingDay` | Domain/WakingDay.swift | The wake time and bedtime an instant belongs to |
 
 ## MVC Compliance
 

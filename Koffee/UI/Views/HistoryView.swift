@@ -75,22 +75,10 @@ struct HistoryView: View {
 
         let doseDetails = doses.map { DoseDetail(time: $0.timestamp, beverageName: $0.beverageName ?? "Unknown", caffeineMg: $0.caffeineMg) }
 
-        // Same bedtime funnel as toolbar + dashboard: project the day's
-        // doses against that day's sleep wall-time with the user's metabolism.
+        // Same bedtime funnel as toolbar + dashboard.
         // Risk bands mirror the dashboard oracle (fractions of safeLimit).
-        let profile = appState.profile
-        let metabolism = MetabolismRate(swiftDataValue: profile?.metabolismRate ?? "") ?? .medium
         let safeLimit = appState.safeCaffeineLimit
-        let wakeWallTime = profile?.wakeTime ?? calendar.date(bySettingHour: 7, minute: 0, second: 0, of: start)!
-        let sleepWallTime = profile?.sleepTime ?? calendar.date(bySettingHour: 23, minute: 0, second: 0, of: start)!
-        let wakeTime = transposedWallTime(from: wakeWallTime, onto: start, calendar: calendar)
-        let sleepTime = transposedWallTime(from: sleepWallTime, onto: start, calendar: calendar)
-        let bedtimeMg = projectBedtimeCaffeine(
-            doses: doses.map { ($0.timestamp, $0.caffeineMg) },
-            wakeTime: wakeTime,
-            sleepTime: sleepTime,
-            metabolism: metabolism
-        )
+        let bedtimeMg = appState.loggedBedtimeCaffeine(for: start)
 
         return DailyHistoryRecord(
             date: start,

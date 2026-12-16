@@ -133,4 +133,26 @@ enum CaffeinePK {
         let hours = effectiveHalfLife * log2(levelAtLast / thresholdMg)
         return last.addingTimeInterval(hours * 3600)
     }
+
+    // MARK: - When the shown level changes
+
+    /// The first instant after `now` at which the level, shown in whole milligrams, is another number:
+    /// the next dose's time, or the moment the decay passes the milligram shown. `nil` when the level
+    /// shows 0 and no dose is ahead.
+    static func nextLevelChange(
+        doses: [(Date, Double)],
+        after now: Date,
+        halfLife: Double = 5.0,
+        metabolism: MetabolismRate = .medium
+    ) -> Date? {
+        var candidates = doses.filter { $0.1 > 0 && $0.0 > now }.map(\.0)
+        let level = calculateCaffeineLevel(doses: doses, at: now, halfLife: halfLife, metabolism: metabolism)
+        let shown = level.rounded(.down)
+        if shown >= 1 {
+            let hours = halfLife * metabolism.halfLifeMultiplier * log2(level / shown)
+            // Half a second past the crossing: at the crossing itself the old number still shows.
+            candidates.append(now.addingTimeInterval(hours * 3600 + 0.5))
+        }
+        return candidates.min()
+    }
 }
