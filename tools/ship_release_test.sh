@@ -2,14 +2,18 @@
 # The release kit's own test (tools/ship_release.sh, .gatesrc GOH_SHIP_RELEASE, CIP.KOFFEEOSS).
 #
 # The cases drive the kit one after another in ONE throwaway git repo (a repo is the subject here:
-# the kit commits and tags), the refusals first, with every slow or machine-wide step behind its seam: the gate, goh's recorded verdict, the
-# Release build and the launch are stubs, and /Applications is a directory of the case's own.
+# the kit commits and tags), the refusals first, with every slow or machine-wide step behind its
+# seam: the gate, goh's recorded verdict, the Release build and the launch are stubs, and
+# /Applications is a directory of the test's own.
 #
 #   1. a version that is not newer than project.yml's -> refused before anything is touched
 #   2. the gate is red                      -> no bump commit, no tag
 #   3. goh recorded the start commit green  -> the gate is NOT run; bump, build, install, tag
 #   4. no recorded verdict                  -> the gate IS run, then the same release
 #   5. the installed app reports another version (a stale project built) -> no tag
+#   6. the tree holds an uncommitted file   -> refused before anything is touched
+#   7. the Release build fails              -> nothing installed, no tag
+#   8. the installed app does not launch    -> no tag
 #
 #   tools/ship_release_test.sh
 set -uo pipefail
@@ -108,6 +112,12 @@ run_kit 0.2.1 "" 1
 [ -e "$work/gate-ran" ] || fail "case 2: refused before the gate ran: $out"
 untouched "case 2 (red gate)"
 
+: >"$repo/not-committed"
+run_kit 0.2.1 "push gate green" 0
+[[ "$rc" != 0 && "$out" == *"the tree is dirty"* ]] || fail "case 6 (dirty tree): not refused for it (exit $rc): $out"
+untouched "case 6 (dirty tree)"
+rm "$repo/not-committed"
+
 run_kit 0.3.0 "push gate green" 0
 [ "$rc" = 0 ] || fail "case 3 (recorded verdict): kit exited $rc: $out"
 [ ! -e "$work/gate-ran" ] || fail "case 3: the gate ran although goh recorded the start commit green"
@@ -130,7 +140,17 @@ add_entry 'A third change.'
 run_kit 0.3.2 "push gate green" 0 STALE=1
 [ "$rc" != 0 ] || fail "case 5 (stale build): the kit passed"
 [[ "$out" == *"reports 0.2.0"* ]] || fail "case 5: the refusal does not name the version the app reports: $out"
+
+add_entry 'A fourth change.'
+rm -rf "$apps/Koffee.app"
+run_kit 0.3.3 "push gate green" 0 SHIP_RELEASE_BUILD_CMD=false
+[[ "$rc" != 0 && "$out" == *"the Release build failed"* ]] || fail "case 7 (failed build): not refused for it (exit $rc): $out"
+[ ! -e "$apps/Koffee.app" ] || fail "case 7: an app was installed although the build failed"
+
+add_entry 'A fifth change.'
+run_kit 0.3.4 "push gate green" 0 SHIP_RELEASE_LAUNCH_CMD=false
+[[ "$rc" != 0 && "$out" == *"did not launch"* ]] || fail "case 8 (no launch): not refused for it (exit $rc): $out"
 [ "$(git -C "$repo" tag)" = $'v0.3.0\nv0.3.1' ] || fail "the tags are not exactly the two releases: $(git -C "$repo" tag)"
 
 [ "$failures" -eq 0 ] || die "release kit: $failures failed"
-ok "release kit: 5 cases green (not newer, red gate, verdict reuse, gate run, stale build)"
+ok "release kit: 8 cases green (not newer, red gate, verdict reuse, gate run, stale build, dirty tree, failed build, no launch)"

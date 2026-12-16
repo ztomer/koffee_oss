@@ -109,6 +109,7 @@ expect_fail "a binary that is not there" "no binary" --binary "$work/not-built"
 
 # Fail closed: a declaration the gate cannot read is red, never a pass. (The last --project wins.)
 expect_fail "a project file with no ARCHS" "declares no ARCHS" --project "$work/no-archs.yml" --binary "$work/supported"
+expect_fail "a project file that is not there" "no project file" --project "$work/not-there.yml" --binary "$work/supported"
 expect_fail "a project file whose ARCHS lines disagree" "more than one way" --project "$work/two-archs.yml" --binary "$work/supported"
 
 [ "$failures" -eq 0 ] || die "arch gate calibration: the gate is not trusted until every case holds; wrong: $failures"
