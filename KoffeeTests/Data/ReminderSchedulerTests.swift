@@ -17,6 +17,8 @@ final class ReminderSchedulerTests: XCTestCase {
         private(set) var removed: [String] = []
         private(set) var added = 0
         private(set) var asks = 0
+        /// What the user does while macOS is taking a reminder.
+        var meanwhile: (() -> Void)?
 
         func permission() async -> NotificationPermission { state }
         func askPermission() async { asks += 1; state = answer }
@@ -28,6 +30,7 @@ final class ReminderSchedulerTests: XCTestCase {
         func add(_ notice: Notice) async throws {
             if refuses { throw CancellationError() }
             added += 1
+            meanwhile?()
             if notice.at == nil { shown.append(notice) } else { pending[notice.id] = notice }
         }
         func plant(_ id: String) { pending[id] = Notice(id: id, title: "", body: "", at: .init(hour: 1), repeats: true) }
@@ -224,6 +227,25 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(centre.shown.count, 1)
         try await change { $0.toleranceAlertsEnabled = false }
         XCTAssertEqual(centre.removed, centre.shown.map(\.id))
+    }
+
+    func test_a_switch_turned_off_while_the_others_are_booked_is_off() async throws {
+        try await drink(on: 11...14)
+        centre.meanwhile = { [store] in
+            guard var profile = store?.profileRepo.profile, profile.toleranceAlertsEnabled else { return }
+            profile.toleranceAlertsEnabled = false
+            try? store?.profileRepo.save(profile)
+        }
+        await launch()
+        XCTAssertEqual(centre.shown, [])
+    }
+
+    /// In the turn of the write, before the published copies follow: a sync may be running just then.
+    func test_the_reminders_are_the_stores_not_a_copy_a_turn_old() async throws {
+        await launch()
+        try plan("cup", at: at(9))
+        try store.doseRepo.add(timestamp: at(6), caffeineMg: 200)
+        XCTAssertEqual(state.reminders().map(\.time), [at(9), at(13)])
     }
 
     /// The run is counted to its first day, however long: a count that stops at 30 starts a new run daily.

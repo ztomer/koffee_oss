@@ -73,7 +73,7 @@ final class ReminderScheduler {
     }
 
     private func sync() async {
-        guard let before = appState.profile else { return }
+        guard let before = appState.profileRepo.profile else { return }
         var permission = await centre.permission()
         if permission == .notAsked, !asked, before.notificationsEnabled || before.toleranceAlertsEnabled {
             asked = true
@@ -83,10 +83,10 @@ final class ReminderScheduler {
         let pending = await centre.pendingIDs()
         if appState.notificationPermission != permission { appState.notificationPermission = permission }
 
-        // Read after the waits: the user may have moved a switch while macOS was asking.
-        guard let profile = appState.profile else { return }
-        await book(permission == .allowed && profile.notificationsEnabled, pending: pending)
-        await tellTolerance(allowed: permission == .allowed, on: profile.toleranceAlertsEnabled)
+        // Each switch is read after the waits before it: the user may have moved it meanwhile.
+        let allowed = permission == .allowed
+        await book(allowed && appState.profileRepo.profile?.notificationsEnabled == true, pending: pending)
+        await tellTolerance(allowed: allowed, on: appState.profileRepo.profile?.toleranceAlertsEnabled == true)
     }
 
     private func book(_ on: Bool, pending: [String]) async {
