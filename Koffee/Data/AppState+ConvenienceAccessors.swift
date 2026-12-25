@@ -109,11 +109,20 @@ extension AppState {
         // wall for the day the user actually had. Never an average: averaging pulls the wall inward. With no
         // dose yet the prospective standard is the only honest number available.
         let biggest = doseRepo.doses.filter { calendar.isDate($0.timestamp, inSameDayAs: today) }.map(\.caffeineMg).max() ?? 0
+        let planned = planRepo.items
+        var cups = planned.filter {
+            $0.compoundUuid == "caffeine" && $0.status == .pending
+                && calendar.isDate($0.scheduledTime, inSameDayAs: today)
+        }
+        // Tomorrow's plan is made after midnight, when Koffee may be closed or the Mac asleep until after the
+        // cup. Only its reminder is needed before: stored as a plan item it would count in tonight's figures.
+        if let profile, let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
+           let cup = baseStackCup(on: tomorrow, for: profile),
+           !planned.contains(where: { $0.id == cup.id && $0.status != .pending }) {
+            cups.append(cup)
+        }
         return caffeineReminders(
-            cups: planRepo.items.filter {
-                $0.compoundUuid == "caffeine" && $0.status == .pending
-                    && calendar.isDate($0.scheduledTime, inSameDayAs: today)
-            },
+            cups: cups,
             bedtime: profile == nil ? nil : wakingDay(at: today).bedtime,
             sensitivity: Sensitivity(swiftDataValue: profile?.sensitivity ?? "") ?? .medium,
             metabolism: metabolism,

@@ -145,6 +145,68 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(state.reminders().map(\.time), [at(18, 23, day: 15)], "today's cutoff has been; the next is tomorrow's")
     }
 
+    // MARK: - Tomorrow's cup, which has no plan yet
+
+    /// Today's plan is made after midnight, and closing the window quits the app: with Koffee closed or the
+    /// Mac asleep from then to the cup, a reminder that waited for the plan never came.
+    func test_tomorrows_cup_is_booked_the_evening_before() async throws {
+        try await change { $0.stackCompounds = ["caffeine"] }
+        await move(to: at(20))
+        await launch()
+        XCTAssertEqual(centre.dates(after: at(20)), [at(7, day: 15), at(18, 23, day: 15)])
+        XCTAssertEqual(state.reminders().map(\.time), centre.dates(after: at(20)), "the pane lists other times")
+        XCTAssertEqual(nextNudgeLine(state.reminders()), "Next nudge: tomorrow 07:00 — Caffeine 95mg")
+        // A reminder and nothing else: no row in the plan, no dose in tonight's figures.
+        XCTAssertEqual(store.planRepo.items, [])
+        XCTAssertEqual(state.activeDoses.count, 0)
+    }
+
+    func test_the_new_days_plan_keeps_the_reminder_booked_the_evening_before() async throws {
+        try await change { $0.stackCompounds = ["Caffeine"] }
+        await move(to: at(20))
+        await launch()
+        let booked = centre.pending, added = centre.added
+
+        await move(to: at(0, day: 15))
+        XCTAssertEqual(store.planRepo.items.map(\.scheduledTime), [at(7, day: 15)])
+        let days = [at(7, day: 15), at(18, 23, day: 15), at(7, day: 16)]
+        XCTAssertEqual(state.reminders().map(\.time), days)
+        XCTAssertEqual(centre.pending.filter { booked.keys.contains($0.key) }, booked)
+        XCTAssertEqual(centre.pending.count, 3, "a cup is booked twice")
+        XCTAssertEqual(centre.added, added + 1, "only the day after's is new")
+
+        await launch()
+        XCTAssertEqual(centre.pending.count, 3, "a launch books a cup again under another name")
+    }
+
+    func test_a_changed_wake_time_moves_tomorrows_cup() async throws {
+        try await change { $0.stackCompounds = ["caffeine"] }
+        await move(to: at(20))
+        await launch()
+        try await change { $0.wakeTime = self.at(8, 30) }
+        XCTAssertEqual(centre.dates(after: at(20)), [at(8, 30, day: 15), at(18, 23, day: 15)])
+    }
+
+    func test_tomorrows_cup_needs_caffeine_in_the_stack_and_the_switch_on() async throws {
+        try await change { $0.stackCompounds = ["caffeine"] }
+        await move(to: at(20))
+        await launch()
+        try await change { $0.notificationsEnabled = false }
+        XCTAssertEqual(centre.pending, [:])
+        try await change { $0.notificationsEnabled = true; $0.stackCompounds = [] }
+        XCTAssertEqual(centre.dates(after: at(20)), [at(18, 23, day: 15)])
+    }
+
+    /// A clock set back over midnight, as on a flight west: tomorrow's plan is made and its cup answered.
+    func test_a_cup_already_skipped_is_not_booked_as_tomorrows() async throws {
+        try await change { $0.stackCompounds = ["caffeine"] }
+        await move(to: at(0, 10, day: 15))
+        try state.skipPlanItem(id: try XCTUnwrap(store.planRepo.items.first).id)
+        await move(to: at(22))
+        await launch()
+        XCTAssertEqual(centre.dates(after: at(22)), [at(18, 23, day: 15)])
+    }
+
     // MARK: - What moves them
 
     func test_a_dose_the_profile_and_the_plan_each_reschedule() async throws {

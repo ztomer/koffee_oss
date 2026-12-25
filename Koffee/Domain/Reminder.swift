@@ -38,8 +38,8 @@ struct Reminder: Equatable, Identifiable {
     var id: String { notice.id }
 }
 
-/// The "Enable Reminders" reminders still ahead at `now`, soonest first: one for each planned cup, and the
-/// caffeine cutoff, which comes every day.
+/// The "Enable Reminders" reminders still ahead at `now`, soonest first: one for each cup, today's and
+/// tomorrow's, and the caffeine cutoff, which comes every day.
 ///
 /// K3. `referenceDoseMg` is the dose the cutoff is drawn for — the day's biggest dose at the call site, so
 /// the wall is tight enough for the biggest thing actually consumed and smaller doses get more room than
@@ -93,7 +93,12 @@ func caffeineReminders(
 /// The SCHEDULED section's line: the soonest of the reminders, else a warm empty one.
 func nextNudgeLine(_ reminders: [Reminder]) -> String {
     guard let next = reminders.first else { return "All quiet — your next nudge will appear here." }
-    return "Next nudge: \(clockTime(next.time)) — \(next.label)"
+    return "Next nudge: \(nudgeTime(next.time)) — \(next.label)"
+}
+
+/// A reminder's time in the pane, with its day when that is not today: the list runs into tomorrow.
+func nudgeTime(_ date: Date, now: Date = DateHelper.now, calendar: Calendar = DateHelper.calendar) -> String {
+    calendar.isDate(date, inSameDayAs: now) ? clockTime(date) : "tomorrow \(clockTime(date))"
 }
 
 /// A reminder's time, the same in the pane and in the notification.

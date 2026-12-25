@@ -139,7 +139,7 @@ struct NotificationsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 14, weight: .medium))
-                Text(clockTime(time))
+                Text(nudgeTime(time).capitalized)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
