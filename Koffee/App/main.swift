@@ -59,6 +59,36 @@ class KoffeeWindow: NSWindow {
         lastPosition = frameRect.origin
         super.setFrame(frameRect, display: flag)
     }
+
+    /// The app's window as it opens, with nothing in it yet.
+    static func forApp() -> KoffeeWindow {
+        let window = KoffeeWindow(
+            contentRect: NSRect(origin: .zero, size: WindowGeometry.atFirstStart),
+            styleMask: [.closable, .miniaturizable, .resizable, .titled, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = ""
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = true
+        window.center()
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = NSColor.clear
+        window.hasShadow = true
+        return window
+    }
+
+    /// Puts a view in the window, and with it the window's smallest size.
+    ///
+    /// The size belongs to the view because the hosting view writes the window's limits from what is in it:
+    /// `minSize` and `maxSize` set on the window were gone the moment a view was shown, and it shrank to
+    /// 832 by 337 (KO.SMALLESTWINDOW).
+    func show(_ view: some View) {
+        let smallest = WindowGeometry.smallest
+        contentView = NSHostingView(rootView: view.frame(minWidth: smallest.width, minHeight: smallest.height))
+    }
 }
 
 @MainActor
@@ -84,27 +114,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var reminderScheduler: ReminderScheduler?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window = KoffeeWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1300.0, height: 800.0),
-            styleMask: [.closable, .miniaturizable, .resizable, .titled, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-
-        window.title = ""
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
-        window.center()
-        window.isReleasedWhenClosed = false
-        window.isOpaque = false
-        window.backgroundColor = NSColor.clear
-        window.hasShadow = true
-        window.minSize = NSSize(width: 1300, height: 800)
-        window.maxSize = NSSize(width: 500, height: 1200)
+        window = KoffeeWindow.forApp()
 
         // Show window immediately with placeholder
-        window.contentView = NSHostingView(rootView: LoadingPlaceholderView())
+        window.show(LoadingPlaceholderView())
         window.makeKeyAndOrderFront(nil)
 
         menuBarController = MenuBarManager()
@@ -207,9 +220,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let contentView = MainSplitView(appState: appState, sharedPhysicsEngine: physicsEngine)
             .preferredColorScheme(UserDefaults.standard.bool(forKey: "darkModeEnabled") ? .dark : nil)
-        debugLog("setupWindowContent: Creating NSHostingView with MainSplitView")
-        window.contentView = NSHostingView(rootView: contentView)
-        debugLog("setupWindowContent: contentView set to NSHostingView")
+        window.show(contentView)
+        debugLog("setupWindowContent: MainSplitView shown")
         window.physicsEngine = physicsEngine.engine
         debugLog("setupWindowContent: physicsEngine set")
     }

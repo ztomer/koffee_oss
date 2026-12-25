@@ -1,6 +1,20 @@
 import SwiftUI
 import Charts
 
+/// The hours written under the chart.
+enum HourAxis {
+    /// What an "00:00" of the axis takes with the space after it, and what the milligrams beside the plot take.
+    static let label: CGFloat = 32
+    static let amounts: CGFloat = 28
+    static let steps = [2, 3, 4, 6]
+
+    /// Hours from one label to the next: the smallest step at which no two of them touch.
+    static func step(hours: Double, chartWidth: CGFloat) -> Int {
+        let anHour = (chartWidth - amounts) / max(hours, 1)
+        return steps.first { CGFloat($0) * anHour >= label } ?? 6
+    }
+}
+
 /// Caffeine timeline chart: current level, bedtime projection, safe-limit
 /// rule and optimal focus window. All values derive from THE ruled dose set
 /// (L4) as `AppState.activeDoses` holds it, at the instant `AppState`'s own
@@ -85,6 +99,14 @@ struct CaffeineTimelineChart: View {
     }
 
     private var chartView: some View {
+        GeometryReader { room in
+            chart(hourStep: HourAxis.step(
+                hours: sleepTime.addingTimeInterval(3600 * 4).timeIntervalSince(wakeTime) / 3600, chartWidth: room.size.width
+            ))
+        }
+    }
+
+    private func chart(hourStep: Int) -> some View {
         let data = drunkCurve
         let planned = plannedCurve
         let yMax = maxYValue
@@ -143,7 +165,7 @@ struct CaffeineTimelineChart: View {
         }
         .chartXScale(domain: chartStart...chartEnd)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 2)) { value in
+            AxisMarks(values: .stride(by: .hour, count: hourStep)) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(formatHour(date))
@@ -173,56 +195,69 @@ struct CaffeineTimelineChart: View {
 
     /// Plain-SwiftUI legend: every region and line gets a swatch plus words,
     /// so no distinction rides on hue alone and nothing can clip off-canvas.
+    /// One row where it fits, else the lines over the regions: an entry is never broken.
     private var chartLegendView: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(.orange)
-                    .frame(width: 8, height: 8)
-                Text(NootropicCompound.caffeine.rawValue)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                lineEntries
+                regionEntries
             }
-            if doses.contains(where: \.isPlanItem) {
-                HStack(spacing: 4) {
-                    Path { line in
-                        line.move(to: CGPoint(x: 2, y: 4))
-                        line.addLine(to: CGPoint(x: 21, y: 4))
-                    }
-                    .stroke(.orange, style: Self.plannedLine)
-                    .frame(width: 23, height: 8)
-                    Text("If you take the planned coffee")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2)
-                    .stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-                    .frame(width: 12, height: 8)
-                Text("Sleep limit \(Int(safeLimit))mg")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.red.opacity(0.25))
-                    .frame(width: 8, height: 8)
-                Text("Over sleep limit")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.green.opacity(0.4))
-                    .frame(width: 8, height: 8)
-                Text("Best focus")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                HStack(spacing: 12) { lineEntries }
+                HStack(spacing: 12) { regionEntries }
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.top, 2)
+    }
+
+    @ViewBuilder
+    private var lineEntries: some View {
+        legendEntry(NootropicCompound.caffeine.rawValue) {
+            Circle()
+                .fill(.orange)
+                .frame(width: 8, height: 8)
+        }
+        if doses.contains(where: \.isPlanItem) {
+            legendEntry("If you take the planned coffee") {
+                Path { line in
+                    line.move(to: CGPoint(x: 2, y: 4))
+                    line.addLine(to: CGPoint(x: 21, y: 4))
+                }
+                .stroke(.orange, style: Self.plannedLine)
+                .frame(width: 23, height: 8)
+            }
+        }
+        legendEntry("Sleep limit \(Int(safeLimit))mg") {
+            RoundedRectangle(cornerRadius: 2)
+                .stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                .frame(width: 12, height: 8)
+        }
+    }
+
+    @ViewBuilder
+    private var regionEntries: some View {
+        legendEntry("Over sleep limit") {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(.red.opacity(0.25))
+                .frame(width: 8, height: 8)
+        }
+        legendEntry("Best focus") {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(.green.opacity(0.4))
+                .frame(width: 8, height: 8)
+        }
+    }
+
+    private func legendEntry(_ words: String, @ViewBuilder swatch: () -> some View) -> some View {
+        HStack(spacing: 4) {
+            swatch()
+            Text(words)
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 
     /// The instant the row annotates as the day's peak: where the drawn curve is highest.

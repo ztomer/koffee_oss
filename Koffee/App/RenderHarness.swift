@@ -48,6 +48,8 @@ enum RenderHarness {
         case notificationsDenied
         /// The menu bar popover: live level, risk badge, quick-log usual beverage (P2).
         case menubar
+        /// The app's own window at its smallest, all of it, with the tolerance alert and every legend entry.
+        case smallestWindow
     }
 
     /// Set to a `Surface`'s raw value to draw that surface and exit.
@@ -231,6 +233,16 @@ enum RenderHarness {
                 }
                 .frame(width: size.width, height: size.height)
             )
+        case .smallestWindow:
+            let fixture = try Fixture.fiveDaysRunning()
+            let window = KoffeeWindow.forApp()
+            window.show(
+                MainSplitView(appState: fixture.state, sharedPhysicsEngine: SharedPhysicsEngine())
+                    .transaction { $0.disablesAnimations = true }
+            )
+            return try draw(window) {
+                window.setFrame(NSRect(origin: window.frame.origin, size: window.minSize), display: false)
+            }
         }
     }
 
@@ -250,6 +262,13 @@ enum RenderHarness {
             backing: .buffered,
             defer: false
         )
+        window.contentView = hosting
+        return try draw(window)
+    }
+
+    /// Draws a whole window, its toolbar too when it has one. `arrange` runs once its view is laid out.
+    @MainActor
+    private static func draw(_ window: NSWindow, arrange: () -> Void = {}) throws -> NSBitmapImageRep {
         // Pinned: on a dark-mode Mac the appearance would be the variable, not the change.
         let dark = ProcessInfo.processInfo.environment["KOFFEE_RENDER_DARK"] == "1"
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -258,10 +277,14 @@ enum RenderHarness {
         // differ by one unit between two renders of the same surface.
         window.isOpaque = true
         window.backgroundColor = .windowBackgroundColor
-        window.contentView = hosting
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
 
-        settle { hosting.layoutSubtreeIfNeeded() }
+        settle { window.contentView?.layoutSubtreeIfNeeded() }
+        arrange()
+        settle { window.contentView?.layoutSubtreeIfNeeded() }
+
+        guard let picture = window.contentView?.superview ?? window.contentView else { throw Failure.noBitmap }
+        let size = picture.bounds.size
 
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
@@ -278,7 +301,7 @@ enum RenderHarness {
         // Points, not pixels: the 2× pixel grid is a 2× scale rather than a window twice the size.
         rep.size = size
 
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        picture.cacheDisplay(in: picture.bounds, to: rep)
         return rep
     }
 
@@ -339,10 +362,19 @@ enum RenderHarness {
             try make(doses: [(hoursAfterWake: 8, mg: 200)], planDoseMg: 95)
         }
 
+        /// The fifth day of caffeine in a row, which is what the tolerance alert is about, with a planned cup
+        /// still ahead at noon: the most the dashboard says at once.
+        @MainActor
+        static func fiveDaysRunning() throws -> Fixture {
+            let days = (1...4).map { (hoursAfterWake: 1.5 - 24 * Double($0), mg: 95.0) }
+            return try make(doses: days + [(hoursAfterWake: 1.5, mg: 190)], planDoseMg: 95, planHoursAfterWake: 8)
+        }
+
         @MainActor
         private static func make(
             doses: [(hoursAfterWake: Double, mg: Double)],
-            planDoseMg: Double?
+            planDoseMg: Double?,
+            planHoursAfterWake: Double = 0
         ) throws -> Fixture {
             let day = DateHelper.startOfDay()
             let wakeTime = DateHelper.calendar.date(byAdding: .hour, value: 7, to: day)!
@@ -375,7 +407,7 @@ enum RenderHarness {
                         dayKey: DailyPlanItemModel.dayKey(for: day),
                         compoundName: NootropicCompound.caffeine.rawValue,
                         doseMg: planDoseMg,
-                        scheduledTime: wakeTime
+                        scheduledTime: wakeTime.addingTimeInterval(planHoursAfterWake * 3600)
                     ).save(db)
                 }
             }

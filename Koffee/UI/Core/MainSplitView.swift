@@ -100,11 +100,11 @@ struct MainSplitView: View {
         } detail: {
             HStack(spacing: 0) {
                 detailContent
-                    .frame(maxWidth: .infinity)
+                    .frame(minWidth: WindowGeometry.section.width, maxWidth: .infinity)
 
                 if showInspector {
                     ProtocolTimelineView(appState: appState)
-                        .frame(width: 320)
+                        .frame(width: WindowGeometry.inspector)
                 }
             }
         }
@@ -159,7 +159,9 @@ struct MainSplitView: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 250)
+        .navigationSplitViewColumnWidth(
+            min: WindowGeometry.sidebar.least, ideal: WindowGeometry.sidebar.usual, max: WindowGeometry.sidebar.most
+        )
     }
 
     @ViewBuilder

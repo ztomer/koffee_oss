@@ -8,6 +8,8 @@ import SwiftUI
 // colour are decided in DashboardView, so this file is a picture and the decisions stay
 // with the decisions -- the seam the 500-line cap asked for, cut where the picture
 // ends and the reading begins.
+//
+// Its sentences wrap and are never cut: the window's smallest width leaves them two lines.
 struct DashboardOracleBanner: View {
     let toleranceAlert: ToleranceAlert?
     let title: String
@@ -36,10 +38,9 @@ struct DashboardOracleBanner: View {
                         Text(toleranceAlert.message)
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity)
@@ -65,7 +66,7 @@ struct DashboardOracleBanner: View {
                         Text(subtitle)
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
 
                         // P1: the forecast. It rides on the ruled dose set the chart draws
                         // (L4) and on the same decay model, so it is the curve's own answer
@@ -76,8 +77,7 @@ struct DashboardOracleBanner: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity)

@@ -125,10 +125,8 @@ struct DashboardView: View {
     private var caffeineHUD: some View {
         let largeSize: CGFloat = 80
 
-        return LazyVGrid(columns: [
-            GridItem(.fixed(largeSize)),
-            GridItem(.fixed(largeSize))
-        ], spacing: 12) {
+        // As wide as its two tiles. A grid takes half the row, and the banner beside it lost its words.
+        return HStack(spacing: 8) {
             CaffeineMeterView(
                 level: appState.todayCaffeineTotal,
                 safeLimit: appState.dailyCaffeineLimit

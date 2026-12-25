@@ -131,4 +131,5 @@ var pendingPlanItemsToday: [DailyPlanItemModel] {
 - **Squished/wrapped content**: Check for nested VStack in HStack, hardcoded frame widths
 - **First approach**: Simplify layout - single-level stacks with proper spacing
 - **Use LazyVStack for lists**: With explicit ForEach over sorted data
-- **Test at multiple widths**: Resize window to verify responsive layout
+- **Test at multiple widths**: the window goes down to `WindowGeometry.smallest`, stated once in
+  `UI/Core/WindowGeometry.swift`; draw the `smallestWindow` surface after a layout change

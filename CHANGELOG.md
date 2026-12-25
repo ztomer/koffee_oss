@@ -6,6 +6,11 @@ commit changed.
 
 ## Unreleased
 
+**The window stops shrinking while you can still read it.** It could be made so narrow that the tolerance alert
+was an empty yellow column and the chart's hours lay over each other. It now stops at 1130 points wide and 500
+high under the toolbar. The banner has the whole row beside the two tiles and its sentences are never
+cut, the chart writes fewer hours when it is narrow, and its legend goes to a second row before it breaks a word.
+
 **A planned coffee you did not drink is not in you.** From its planned minute on it counted as drunk, up to
 95 mg in the level and about 10 mg at bedtime, and after midnight it still did. It now counts nowhere once
 its time has passed, until you tick it; it stays in the plan, so you still can. The toolbar's "Planned" leaves

@@ -10,8 +10,11 @@ import LiquidContainer
 @MainActor
 final class RenderHarnessTests: XCTestCase {
 
-    /// The size every surface is drawn at, from the harness.
-    private let nativePixels = (wide: 2000, high: 1440)
+    /// The size a surface is drawn at, from the harness; the smallest window has the toolbar on top.
+    private func nativePixels(of surface: RenderHarness.Surface) -> (wide: Int, high: Int) {
+        guard surface == .smallestWindow else { return (2000, 1440) }
+        return (Int(WindowGeometry.smallest.width) * 2, Int(WindowGeometry.smallest.height + 52) * 2)
+    }
 
     /// Each surface's first picture at the default instant, drawn once for the whole class: a render takes
     /// most of a second, and every check below that is about one picture reads this one.
@@ -64,8 +67,8 @@ final class RenderHarnessTests: XCTestCase {
                 NSBitmapImageRep(data: try firstPicture(of: surface)).flatMap(Pixels.init),
                 "\(surface.rawValue) did not produce a PNG"
             )
-            XCTAssertEqual(picture.wide, nativePixels.wide, "\(surface.rawValue) is not at 2x")
-            XCTAssertEqual(picture.high, nativePixels.high, "\(surface.rawValue) is not at 2x")
+            XCTAssertEqual(picture.wide, nativePixels(of: surface).wide, "\(surface.rawValue) is not at 2x")
+            XCTAssertEqual(picture.high, nativePixels(of: surface).high, "\(surface.rawValue) is not at 2x")
             XCTAssertGreaterThanOrEqual(Set(picture.rgba).count, 20, "\(surface.rawValue) rendered as a flat image")
         }
     }
