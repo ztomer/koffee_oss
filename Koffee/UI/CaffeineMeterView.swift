@@ -31,8 +31,9 @@ struct CaffeineMeterView: View {
     var body: some View {
         VStack(spacing: 4) {
             Gauge(value: displayLevel, in: 0...(safeLimit * 2)) {
-                Image(systemName: "cup.and.saucer.fill")
-                    .font(.system(size: 12))
+                // The day's total, beside figures that are the level now or at bedtime.
+                Text("Today")
+                    .font(.system(size: 8, weight: .semibold))
             } currentValueLabel: {
                 Text("\(Int(level))")
                     .font(.system(size: 12, weight: .bold, design: .monospaced))

@@ -19,8 +19,8 @@ import Foundation
 ///
 /// Feeding this set to `projectBedtimeCaffeine` and `calculateCaffeineLevel` is safe: the decay
 /// core skips doses whose time is ahead of the instant it is asked about, so a pending item
-/// contributes nothing until its scheduled time arrives — the tank can hold the full ruled set
-/// and still read empty before the day's first planned cup.
+/// contributes nothing until its scheduled time arrives. Which pending items belong in the set at an
+/// instant is `activeDoseSet`'s to say: only those still to come (ruling 1385, 2026-12-24).
 ///
 /// Pure, so it is testable without a database: `DoseModel` and `DailyPlanItemModel` are plain
 /// records constructible in tests.
@@ -37,7 +37,15 @@ func effectiveDoseSet(loggedDoses: [DoseModel], pendingPlanItems: [DailyPlanItem
     return set.sorted { ($0.time ?? .distantPast) < ($1.time ?? .distantPast) }
 }
 
-/// The doses that still count at `now`: the ruled set, planned and logged, from every day it reaches back to.
+extension DailyPlanItemModel {
+    /// A cup the user may yet drink. One whose time has passed is not in the body until it is ticked, and
+    /// then it is a logged dose (owner, ruling 1385, 2026-12-24). Its own minute is past already: the figures
+    /// are worked out again on it, and would hold a whole cup nobody drank until they next change.
+    func isStillToCome(at now: Date) -> Bool { status == .pending && scheduledTime > now }
+}
+
+/// The doses that count at `now`: every logged one, from every day it reaches back to, and the planned cups
+/// still to come. A planned cup nobody ticked counts nowhere once its time has passed.
 ///
 /// A cup drunk at 23:00 is still there at 00:00, so midnight ends nothing here; only today's total starts
 /// over. The set goes back twenty half-lives, where the largest dose the app accepts (1000 mg) is down to a
@@ -53,7 +61,7 @@ func activeDoseSet(
     let since = now.addingTimeInterval(-20 * 5.0 * metabolism.halfLifeMultiplier * 3600)
     return effectiveDoseSet(
         loggedDoses: loggedDoses,
-        pendingPlanItems: planItems.filter { $0.compoundUuid == "caffeine" && $0.status == .pending }
+        pendingPlanItems: planItems.filter { $0.compoundUuid == "caffeine" && $0.isStillToCome(at: now) }
     ).filter { dose in
         guard let time = dose.time else { return false }
         return time >= since && time < end

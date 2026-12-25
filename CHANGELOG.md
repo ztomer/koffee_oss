@@ -6,6 +6,14 @@ commit changed.
 
 ## Unreleased
 
+**A planned coffee you did not drink is not in you.** From its planned minute on it counted as drunk, up to
+95 mg in the level and about 10 mg at bedtime, and after midnight it still did. It now counts nowhere once
+its time has passed, until you tick it; it stays in the plan, so you still can. The toolbar's "Planned" leaves
+it out too.
+
+**The chart tells planned from drunk.** The solid line is what you drank. A coffee still to come lifts a
+dotted one off it, named "If you take the planned coffee". The ring in the corner now says it is today's total.
+
 **Reminders arrive.** The two switches in Notifications asked macOS for permission and scheduled nothing.
 "Enable Reminders" now gives one notification at your caffeine cutoff, every day, and one at each planned
 cup; "Tolerance Alerts" gives one when you have had caffeine four days in a row, once for each run of days.

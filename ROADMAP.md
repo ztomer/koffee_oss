@@ -17,8 +17,10 @@ v0.2.0.
   states the magnitude. koffee_big's `FEATURE_PLAN.md` evidence archive is the
   reference: port corrected NUMBERS and citations, never BigKoff's code
   (this file, 2026-09-08 fork audit).
-- **The dose set is planned + logged**, deduplicated on the plan item's own id,
-  and one derivation that every surface reads (owner, 2026-10-17, commit `6a9d9de`).
+- **The dose set is logged + still to come**, deduplicated on the plan item's own
+  id, and one derivation that every surface reads (owner, 2026-10-17, commit
+  `6a9d9de`). A planned coffee whose time has passed counts nowhere until it is
+  ticked (owner, ruling 1385, 2026-12-24).
 - **Everything data-driven, nothing hardcoded**: derive from `beverages.json`,
   GRDB, or computed PK values (standing constraint of this repo).
 - **arm64 only** (2026-10-19, `a83bfcd`): `tools/arch_gate.sh` reads `ARCHS`

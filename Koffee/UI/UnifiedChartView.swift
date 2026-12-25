@@ -4,7 +4,8 @@ import Charts
 /// Caffeine timeline chart: current level, bedtime projection, safe-limit
 /// rule and optimal focus window. All values derive from THE ruled dose set
 /// (L4) as `AppState.activeDoses` holds it, at the instant `AppState`'s own
-/// figures are for.
+/// figures are for. What was drunk is one line, and the cups still planned
+/// lift a second one off it.
 struct CaffeineTimelineChart: View {
     let doses: [Dose]
     let wakeTime: Date
@@ -18,12 +19,8 @@ struct CaffeineTimelineChart: View {
 
     @State private var selectedTime: Date?
 
-    private var doseTuples: [(Date, Double)] {
-        doses.compactMap { d -> (Date, Double)? in
-            guard let time = d.time, d.amount > 0 else { return nil }
-            return (time, d.amount)
-        }
-    }
+    private var doseTuples: [(Date, Double)] { timedAmounts(doses.filter { $0.amount > 0 }) }
+    private var drunkTuples: [(Date, Double)] { timedAmounts(doses.filter { $0.amount > 0 && !$0.isPlanItem }) }
 
     /// Opened by the day's first dose: since midnight, or since the bedtime before when that was later.
     var focusWindow: FocusWindow? {
@@ -34,32 +31,39 @@ struct CaffeineTimelineChart: View {
         )
     }
 
-    private var unifiedData: [UnifiedCurvePoint] {
-        let endTime = sleepTime.addingTimeInterval(3600 * 4)
-        return generateUnifiedCurvePoints(
-            doses: doseTuples,
-            from: wakeTime,
-            to: endTime,
-            metabolism: metabolism
-        )
+    /// A point of a line, in milligrams — the Y axis speaks mg, never percent-of-what.
+    struct LevelPoint: Equatable {
+        let time: Date
+        let mg: Double
     }
 
-    /// Chart points in milligrams — the Y axis speaks mg, never percent-of-what.
-    private var chartData: [(time: Date, mg: Double)] {
-        unifiedData.map { point in
-            let mg = point.compoundLevels[NootropicCompound.caffeine.rawValue] ?? point.totalLevel
-            return (point.time, mg)
+    /// The day's level with every one of these doses in it, a point each half hour.
+    private func curve(_ doses: [(Date, Double)]) -> [LevelPoint] {
+        generateUnifiedCurvePoints(
+            doses: doses, from: wakeTime, to: sleepTime.addingTimeInterval(3600 * 4), metabolism: metabolism
+        ).map { LevelPoint(time: $0.time, mg: $0.totalLevel) }
+    }
+
+    /// The solid line: what was drunk, and nothing else.
+    var drunkCurve: [LevelPoint] { curve(drunkTuples) }
+
+    /// The dotted line: the level if the planned cups are taken. It leaves the solid one at the first of them.
+    var plannedCurve: [LevelPoint] {
+        guard let firstCup = doses.filter({ $0.isPlanItem && $0.amount > 0 }).compactMap(\.time).min() else { return [] }
+        let start = max(firstCup, wakeTime)
+        let rise = [drunkTuples, doseTuples].map {
+            LevelPoint(time: start, mg: calculateCaffeineLevel(doses: $0, at: start, metabolism: metabolism))
         }
+        return rise + curve(doseTuples).filter { $0.time > start }
     }
 
-    private var maxYValue: Double {
-        let overallMax = chartData.map { $0.mg }.max() ?? 60
-        return max(60, max(overallMax, safeLimit * 1.2))
+    var maxYValue: Double {
+        max(60, safeLimit * 1.2, (drunkCurve + plannedCurve).map(\.mg).max() ?? 0)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if chartData.isEmpty {
+            if drunkCurve.isEmpty {
                 emptyStateView
             } else {
                 chartView
@@ -81,7 +85,8 @@ struct CaffeineTimelineChart: View {
     }
 
     private var chartView: some View {
-        let data = chartData
+        let data = drunkCurve
+        let planned = plannedCurve
         let yMax = maxYValue
 
         let chartStart = data.first?.time ?? wakeTime
@@ -93,11 +98,22 @@ struct CaffeineTimelineChart: View {
                     LineMark(
                         x: .value("Time", point.time),
                         y: .value("Caffeine", point.mg),
-                        series: .value("Compound", NootropicCompound.caffeine.rawValue)
+                        series: .value("Line", "drunk")
                     )
                     .foregroundStyle(.orange)
                     .lineStyle(StrokeStyle(lineWidth: 3))
                 }
+            }
+
+            // Two points share the cup's own instant, so a point goes by its place in the line.
+            ForEach(planned.indices, id: \.self) { index in
+                LineMark(
+                    x: .value("Time", planned[index].time),
+                    y: .value("Caffeine", planned[index].mg),
+                    series: .value("Line", "planned")
+                )
+                .foregroundStyle(.orange)
+                .lineStyle(Self.plannedLine)
             }
 
             RuleMark(y: .value("Sleep limit", safeLimit))
@@ -152,6 +168,9 @@ struct CaffeineTimelineChart: View {
         }
     }
 
+    /// Round dots, so it is neither the solid line nor the sleep limit's thin dashes, in any colour or none.
+    private static let plannedLine = StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 6])
+
     /// Plain-SwiftUI legend: every region and line gets a swatch plus words,
     /// so no distinction rides on hue alone and nothing can clip off-canvas.
     private var chartLegendView: some View {
@@ -163,6 +182,19 @@ struct CaffeineTimelineChart: View {
                 Text(NootropicCompound.caffeine.rawValue)
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
+            }
+            if doses.contains(where: \.isPlanItem) {
+                HStack(spacing: 4) {
+                    Path { line in
+                        line.move(to: CGPoint(x: 2, y: 4))
+                        line.addLine(to: CGPoint(x: 21, y: 4))
+                    }
+                    .stroke(.orange, style: Self.plannedLine)
+                    .frame(width: 23, height: 8)
+                    Text("If you take the planned coffee")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                }
             }
             HStack(spacing: 4) {
                 RoundedRectangle(cornerRadius: 2)
@@ -206,7 +238,7 @@ struct CaffeineTimelineChart: View {
     /// rendered label.
     var peakInstant: Date? {
         guard !doses.isEmpty else { return nil }
-        return chartData.max { $0.mg < $1.mg }?.time
+        return curve(doseTuples).max { $0.mg < $1.mg }?.time
     }
 
     /// The row's "Current Caffeine" value: the curve's level at this instant, the figure the tank and the

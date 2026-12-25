@@ -148,15 +148,22 @@ final class DoseStoreTests: XCTestCase {
         let slow = store.appState.currentCaffeineLevel
         XCTAssertGreaterThan(slow, fast, "a slower metabolism was saved and the level did not move")
 
+        // A cup still to come moves the bedtime figure; the level moves when it is ticked (ruling 1385).
+        let bedtime = store.appState.caffeineAtBedtime
         try store.planRepo.save(DailyPlanItemModel(
             id: "cup", compoundUuid: "caffeine", dayKey: DailyPlanItemModel.dayKey(for: now),
-            compoundName: "Caffeine", doseMg: 95, scheduledTime: now
+            compoundName: "Caffeine", doseMg: 95, scheduledTime: now.addingTimeInterval(3600)
         ))
+        await store.deliver()
+        XCTAssertEqual(store.appState.currentCaffeineLevel, slow, accuracy: 0.001)
+        XCTAssertGreaterThan(store.appState.caffeineAtBedtime, bedtime + 1)
+        try store.appState.updatePlanItemStatus(id: "cup", status: .taken)
         await store.deliver()
         XCTAssertEqual(store.appState.currentCaffeineLevel, slow + 95, accuracy: 0.001)
         try store.appState.skipPlanItem(id: "cup")
         await store.deliver()
         XCTAssertEqual(store.appState.currentCaffeineLevel, slow, accuracy: 0.001, "a skipped cup was still counted")
+        XCTAssertEqual(store.appState.caffeineAtBedtime, bedtime, accuracy: 0.001)
     }
 
     /// Days in a row ending today, or yesterday while today has no dose yet.

@@ -78,9 +78,8 @@ enum RenderHarness {
     /// Twelve hours into the fixture's day — the instant the surfaces' existing exhibits were drawn
     /// and verified at, and the one an unqualified render uses.
     ///
-    /// Noon because it is a state with something in it: the plan's first item is still ahead of the
-    /// clock (K2's row) and the day's logged dose is behind it (the tank is not a picture of nothing
-    /// by accident). This is a real `Date()` read — the harness's, to pick which day to draw — and one
+    /// Noon because it is in the middle of the day: the plan's first item is behind the clock and the
+    /// fixture's afternoon dose ahead of it. This is a real `Date()` read — the harness's, to pick which day to draw — and one
     /// of the two the seam's check allows.
     static var defaultInstant: Date {
         DateHelper.calendar.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
@@ -333,7 +332,8 @@ enum RenderHarness {
         }
 
         /// A medium reader whose projected bedtime level is over their stricter 50 mg threshold, with
-        /// the plan's first item still ahead: the state K2's row and K4's sentence are about.
+        /// the plan's first item at wake: the state K2's row and K4's sentence are about. Ahead of it
+        /// (`KOFFEE_RENDER_AT=06:59`) the cup is drawn as planned; after it, it is in no figure.
         @MainActor
         static func overBedtimeLimit() throws -> Fixture {
             try make(doses: [(hoursAfterWake: 8, mg: 200)], planDoseMg: 95)
@@ -370,7 +370,8 @@ enum RenderHarness {
 
                 if let planDoseMg {
                     try DailyPlanItemModel(
-                        compoundUuid: NootropicCompound.caffeine.rawValue,
+                        // The plan engine's own word for it: with the display name no figure counted the cup.
+                        compoundUuid: "caffeine",
                         dayKey: DailyPlanItemModel.dayKey(for: day),
                         compoundName: NootropicCompound.caffeine.rawValue,
                         doseMg: planDoseMg,

@@ -11,7 +11,9 @@ import Combine
 /// tank read 0 beside a "Current Caffeine" of 47mg. The owner ruled the dose set:
 /// **planned + logged, deduplicating the case where the planned dose was already
 /// logged** (a taken plan-dose is logged with the plan item's own id, so the link is
-/// structural — dose id == plan item id — not a guess from times and amounts).
+/// structural — dose id == plan item id — not a guess from times and amounts). A planned dose is in
+/// the set while it is still to come: once its time has passed it counts nowhere until it is ticked
+/// (owner, ruling 1385, 2026-12-24; `PlannedCoffeeTests`).
 ///
 /// One derivation, every surface. A future-timestamped planned dose is safe to hand
 /// the pure decay core: `calculateCaffeineLevel` skips doses ahead of the instant it
@@ -111,7 +113,8 @@ final class EffectiveDoseSetTests: XCTestCase {
 
     // MARK: - the tank holds the ruled set
 
-    func test_the_tank_counts_a_pending_planned_dose_from_its_scheduled_time() throws {
+    /// It held 47.5 mg here, as if the cup had been drunk at its hour (ruling 1385, 2026-12-24).
+    func test_the_tank_leaves_out_a_planned_dose_whose_time_has_passed() throws {
         DateHelper.pinnedNow = at(12)
         let appState = try TestDatabase().appState
         try appState.profileRepo.save(UserProfileModel(wakeTime: at(7), sleepTime: at(23),
@@ -123,8 +126,8 @@ final class EffectiveDoseSetTests: XCTestCase {
 
         appState.updateCaffeineLevels()
 
-        XCTAssertEqual(appState.currentCaffeineLevel, 95 * pow(0.5, 5.0 / 5.0), accuracy: 0.01,
-                       "at noon the tank held nothing beside a wake-hour planned cup: it read logged doses only")
+        XCTAssertEqual(appState.currentCaffeineLevel, 0, "at noon the tank holds a cup nobody ticked")
+        XCTAssertEqual(appState.activeDoses.count, 0)
     }
 
     /// The exact double-count the ruling dedupes: the cup was taken (dose logged with

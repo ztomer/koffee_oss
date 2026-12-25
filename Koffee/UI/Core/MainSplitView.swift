@@ -53,8 +53,11 @@ struct MainSplitView: View {
         appState.currentCaffeineLevel
     }
 
+    /// What is still planned today. A cup whose time has passed can be taken from the menu, but is not ahead.
     var pendingCaffeineTotal: Double {
-        appState.pendingPlanItemsTodayByCompound("caffeine").reduce(0) { $0 + $1.doseMg }
+        appState.pendingPlanItemsTodayByCompound("caffeine")
+            .filter { $0.isStillToCome(at: appState.figuresAt) }
+            .reduce(0) { $0 + $1.doseMg }
     }
 
     var bedtimeStatus: String {

@@ -290,6 +290,7 @@ final class LevelFollowsClockTests: XCTestCase {
         await store.deliver()
         XCTAssertEqual(alarm.asked.last, try at(15))
         alarm.goOff()
-        XCTAssertEqual(state.currentCaffeineLevel, 95, accuracy: 0.001)
+        XCTAssertEqual(state.currentCaffeineLevel, 0, "a cup nobody ticked is not drunk (ruling 1385)")
+        XCTAssertEqual(state.caffeineAtBedtime, 0)
     }
 }
