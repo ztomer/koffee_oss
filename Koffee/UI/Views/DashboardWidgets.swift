@@ -22,18 +22,18 @@ struct CaffeineStatWidget: View {
                     .foregroundStyle(color)
                 Text(title)
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ink.quiet)
             }
 
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .monospaced))
-                .foregroundStyle(color)
+                .foregroundStyle(color.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+                .fill(Color(nsColor: Ground.card))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12)

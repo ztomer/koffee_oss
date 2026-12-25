@@ -23,6 +23,13 @@ func oracleLine(bedtimeMg: Double, limit: Double, thresholdName: String) -> Stri
     }
 }
 
+/// The sign beside a bedtime figure, a shape for each state: written in ink, their colours are equally dark
+/// and only the hue is left to tell them apart.
+func bedtimeSymbol(bedtimeMg: Double, limit: Double) -> String {
+    if bedtimeMg <= limit * 0.5 { return "moon.fill" }
+    return bedtimeMg <= limit ? "eye.fill" : "exclamationmark.triangle.fill"
+}
+
 /// The forecast line under the oracle sentence: when the day's modelled caffeine falls
 /// under the threshold the app calls "none" (P1).
 ///

@@ -6,6 +6,11 @@ commit changed.
 
 ## Unreleased
 
+**The window has a background.** It was clear, so your wallpaper stood behind the words. It is the system's own
+window background now, light or dark, and the cards on it are solid, so neither the wallpaper nor the coffee in
+the tank gets under a sentence. Coloured words are darker in light and lighter in dark, enough to be read.
+The bedtime figure has a sign for its state, moon, eye or warning, wherever it stands.
+
 **The window stops shrinking while you can still read it.** It could be made so narrow that the tolerance alert
 was an empty yellow column and the chart's hours lay over each other. It now stops at 1130 points wide and 500
 high under the toolbar. The banner has the whole row beside the two tiles and its sentences are never

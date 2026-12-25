@@ -37,7 +37,7 @@ struct DashboardOracleBanner: View {
 
                         Text(toleranceAlert.message)
                             .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ink.quiet)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,6 +47,7 @@ struct DashboardOracleBanner: View {
                 .background(
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.yellow.opacity(0.15))
+                        .background(Color(nsColor: Ground.card), in: .rect(cornerRadius: 12))
                 )
             } else {
                 HStack(spacing: 12) {
@@ -65,7 +66,7 @@ struct DashboardOracleBanner: View {
 
                         Text(subtitle)
                             .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Ink.quiet)
                             .fixedSize(horizontal: false, vertical: true)
 
                         // P1: the forecast. It rides on the ruled dose set the chart draws
@@ -74,7 +75,7 @@ struct DashboardOracleBanner: View {
                         if let forecast {
                             Text(forecast)
                                 .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Ink.quiet)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,7 +84,7 @@ struct DashboardOracleBanner: View {
                 .frame(maxWidth: .infinity)
                 .background(
                     RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(nsColor: .controlBackgroundColor).opacity(0.8))
+                        .fill(Color(nsColor: Ground.card))
                 )
             }
         }

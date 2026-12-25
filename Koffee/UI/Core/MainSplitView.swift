@@ -72,25 +72,31 @@ struct MainSplitView: View {
         HStack(spacing: 6) {
             Text("Now \(Int(currentCaffeine))mg")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.orange.ink)
 
             Text("·")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Ink.quiet)
 
-            Text("Bedtime \(Int(caffeineAtBedtime))mg")
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(statusColor)
+            HStack(spacing: 4) {
+                Image(systemName: bedtimeSymbol(bedtimeMg: caffeineAtBedtime, limit: safeLimit))
+                    // One size for every sign, no taller than the words: the toolbar keeps the room it first measured.
+                    .frame(width: 16, height: 12)
+                Text("Bedtime \(Int(caffeineAtBedtime))mg")
+            }
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .foregroundStyle(statusColor.ink)
 
             Text("·")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Ink.quiet)
 
             Text("Planned \(Int(pendingCaffeineTotal))mg")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(.blue)
+                .foregroundStyle(Color.blue.ink)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial.opacity(0.8))
+        .padding(.vertical, 10)
+        .background(Color(nsColor: Ground.card))
         .clipShape(.rect(cornerRadius: 20))
     }
 

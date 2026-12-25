@@ -174,7 +174,7 @@ enum RenderHarness {
 
     /// Native pixels: 2× the point size, which is what the displays in this estate use.
     private static let scale: CGFloat = 2
-    private static let size = NSSize(width: 1000, height: 720)
+    static let size = NSSize(width: 1000, height: 720)
 
     /// Draws a surface at the default instant.
     @MainActor
@@ -189,7 +189,7 @@ enum RenderHarness {
     /// fixture and the instant and on nothing else — not on how many seconds apart the two draws were,
     /// and not on which side of a 30-minute sample the second hand was on.
     @MainActor
-    static func render(_ surface: Surface, at instant: Date) throws -> NSBitmapImageRep {
+    static func render(_ surface: Surface, at instant: Date, dark: Bool = darkWhenRendering) throws -> NSBitmapImageRep {
         let previous = DateHelper.pinnedNow
         DateHelper.pinnedNow = instant
         defer { DateHelper.pinnedNow = previous }
@@ -204,20 +204,23 @@ enum RenderHarness {
                     physicsEngine: SharedPhysicsEngine(),
                     window: nil
                 )
-                .frame(width: size.width, height: size.height)
+                .frame(width: size.width, height: size.height),
+                dark: dark
             )
         case .notifications:
             let fixture = try Fixture.cutoffDay()
             return try draw(
                 NotificationsView(appState: fixture.state)
-                    .frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: size.height),
+                dark: dark
             )
         case .notificationsDenied:
             let fixture = try Fixture.cutoffDay()
             fixture.state.notificationPermission = .denied
             return try draw(
                 NotificationsView(appState: fixture.state)
-                    .frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: size.height),
+                dark: dark
             )
         case .menubar:
             let fixture = try Fixture.overBedtimeLimit()
@@ -225,13 +228,14 @@ enum RenderHarness {
             manager.bind(appState: fixture.state)
             return try draw(
                 ZStack {
-                    Color(nsColor: .windowBackgroundColor)
+                    Color(nsColor: Ground.window)
                     MenuBarPopoverView(controller: manager)
-                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(Color(nsColor: Ground.window))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .shadow(radius: 6)
                 }
-                .frame(width: size.width, height: size.height)
+                .frame(width: size.width, height: size.height),
+                dark: dark
             )
         case .smallestWindow:
             let fixture = try Fixture.fiveDaysRunning()
@@ -240,16 +244,20 @@ enum RenderHarness {
                 MainSplitView(appState: fixture.state, sharedPhysicsEngine: SharedPhysicsEngine())
                     .transaction { $0.disablesAnimations = true }
             )
-            return try draw(window) {
+            return try draw(window, dark: dark) {
                 window.setFrame(NSRect(origin: window.frame.origin, size: window.minSize), display: false)
             }
         }
     }
 
+    /// `KOFFEE_RENDER_DARK=1` draws the dark appearance. Pinned either way: on a dark-mode Mac the appearance
+    /// would be the variable, not the change.
+    static var darkWhenRendering: Bool { ProcessInfo.processInfo.environment["KOFFEE_RENDER_DARK"] == "1" }
+
     /// Draws a view off-screen. The window is never shown and never ordered front — it exists so the
     /// view has a window and a backing scale to lay itself out against.
     @MainActor
-    private static func draw(_ view: some View) throws -> NSBitmapImageRep {
+    static func draw(_ view: some View, size: NSSize = size, dark: Bool) throws -> NSBitmapImageRep {
         // Animations are off for a render: the banner's icon bounces when its status changes, which
         // it does as the fixture's state lands, and a snapshot taken mid-bounce is a different picture
         // each time. This is the harness's business, not the product's.
@@ -263,20 +271,18 @@ enum RenderHarness {
             defer: false
         )
         window.contentView = hosting
-        return try draw(window)
+        return try draw(window, dark: dark)
     }
 
     /// Draws a whole window, its toolbar too when it has one. `arrange` runs once its view is laid out.
     @MainActor
-    private static func draw(_ window: NSWindow, arrange: () -> Void = {}) throws -> NSBitmapImageRep {
-        // Pinned: on a dark-mode Mac the appearance would be the variable, not the change.
-        let dark = ProcessInfo.processInfo.environment["KOFFEE_RENDER_DARK"] == "1"
+    private static func draw(_ window: NSWindow, dark: Bool, arrange: () -> Void = {}) throws -> NSBitmapImageRep {
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         // Opaque: an off-screen window has no backdrop, and a material in the view would otherwise be
         // blurring whatever happens to be behind the window — which made one circled element's rim
         // differ by one unit between two renders of the same surface.
-        window.isOpaque = true
-        window.backgroundColor = .windowBackgroundColor
+        // It is the app's own ground.
+        window.layGround()
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
 
         settle { window.contentView?.layoutSubtreeIfNeeded() }
@@ -367,7 +373,7 @@ enum RenderHarness {
         @MainActor
         static func fiveDaysRunning() throws -> Fixture {
             let days = (1...4).map { (hoursAfterWake: 1.5 - 24 * Double($0), mg: 95.0) }
-            return try make(doses: days + [(hoursAfterWake: 1.5, mg: 190)], planDoseMg: 95, planHoursAfterWake: 8)
+            return try make(doses: days + [(hoursAfterWake: 1.5, mg: 380)], planDoseMg: 95, planHoursAfterWake: 8)
         }
 
         @MainActor

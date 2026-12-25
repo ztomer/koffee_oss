@@ -16,7 +16,7 @@ struct TimelineEntryView: View {
             Text(entry.scheduledTime, format: .dateTime.hour().minute())
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .frame(width: 50, alignment: .trailing)
-                .foregroundColor(entry.isSuggestion ? .orange : .primary)
+                .foregroundStyle((entry.isSuggestion && !isCompleted && !isSkipped ? Color.orange : .primary).ink)
 
             ZStack {
                 Circle().fill(iconColor).frame(width: 36, height: 36)
@@ -24,8 +24,8 @@ struct TimelineEntryView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title).font(.system(size: 12, weight: .medium)).foregroundColor(titleColor).lineLimit(2)
-                Text(entry.subtitle).font(.system(size: 10)).foregroundColor(.secondary).lineLimit(1)
+                Text(entry.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.primary).lineLimit(2)
+                Text(entry.subtitle).font(.system(size: 10)).foregroundStyle(Ink.quiet).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -55,16 +55,11 @@ struct TimelineEntryView: View {
         return .orange
     }
 
-    private var titleColor: Color {
-        if isCompleted { return .green }
-        if isSkipped { return .gray }
-        return .primary
-    }
-
+    /// Under the row's words, so no stronger than they can be read on.
     private var backgroundColor: Color {
-        if isCompleted { return Color.green.opacity(0.5) }
+        if isCompleted { return Color.green.opacity(0.3) }
         if isSkipped { return Color.gray.opacity(0.4) }
-        if isSelected { return Color.orange.opacity(0.3) }
+        if isSelected { return Color.orange.opacity(0.15) }
         return Color.clear
     }
 }

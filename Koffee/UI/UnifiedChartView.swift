@@ -94,7 +94,7 @@ struct CaffeineTimelineChart: View {
     private var emptyStateView: some View {
         Text("Add caffeine doses to see timeline")
             .font(.system(size: 12))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Ink.quiet)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -170,6 +170,7 @@ struct CaffeineTimelineChart: View {
                     if let date = value.as(Date.self) {
                         Text(formatHour(date))
                             .font(.system(size: 9))
+                            .foregroundStyle(Ink.quiet)
                     }
                 }
             }
@@ -184,6 +185,7 @@ struct CaffeineTimelineChart: View {
                     if let mg = value.as(Double.self) {
                         Text("\(Int(mg))")
                             .font(.system(size: 9))
+                            .foregroundStyle(Ink.quiet)
                     }
                 }
             }
@@ -254,7 +256,7 @@ struct CaffeineTimelineChart: View {
             swatch()
             Text(words)
                 .font(.system(size: 9))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Ink.quiet)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -299,6 +301,7 @@ struct CaffeineTimelineChart: View {
 
     private var currentStatusView: some View {
         let bedtimeCaffeine = bedtimeCaffeineLevel
+        let figureColor: Color = bedtimeCaffeine > 50 ? .red : .green
 
         let peakTime = peakInstant ?? now
         let isPeakPast = peakTime < now
@@ -307,10 +310,10 @@ struct CaffeineTimelineChart: View {
             VStack(alignment: .leading) {
                 Text("Current Caffeine")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ink.quiet)
                 Text("\(Int(currentCaffeine))mg")
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.orange.ink)
             }
 
             Divider().frame(height: 30)
@@ -318,10 +321,15 @@ struct CaffeineTimelineChart: View {
             VStack(alignment: .leading) {
                 Text("At Bedtime")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text("\(Int(bedtimeCaffeine))mg")
-                    .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .foregroundStyle(bedtimeCaffeine > 50 ? .red : .green)
+                    .foregroundStyle(Ink.quiet)
+                HStack(spacing: 4) {
+                    Text("\(Int(bedtimeCaffeine))mg")
+                        .font(.system(size: 16, weight: .bold, design: .monospaced))
+                    if bedtimeCaffeine > 50 {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
+                    }
+                }
+                .foregroundStyle(figureColor.ink)
             }
 
             if !doses.isEmpty {
@@ -330,10 +338,10 @@ struct CaffeineTimelineChart: View {
                 VStack(alignment: .leading) {
                     Text(isPeakPast ? "Peak" : "Peak At")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Ink.quiet)
                     Text(formatTime(peakTime))
                         .font(.system(size: 14, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.purple)
+                        .foregroundStyle(Color.purple.ink)
                 }
             }
         }

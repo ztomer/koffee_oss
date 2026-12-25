@@ -74,8 +74,7 @@ class KoffeeWindow: NSWindow {
         window.isMovableByWindowBackground = true
         window.center()
         window.isReleasedWhenClosed = false
-        window.isOpaque = false
-        window.backgroundColor = NSColor.clear
+        window.layGround()
         window.hasShadow = true
         return window
     }

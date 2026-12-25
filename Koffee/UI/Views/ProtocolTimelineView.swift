@@ -79,13 +79,12 @@ struct ProtocolTimelineView: View {
                 }
                 .padding(.vertical, 10)
             }
-            .background(Color(nsColor: .controlBackgroundColor))
 
             Divider()
 
             quickActionDock
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(Color(nsColor: Ground.window))
     }
 
     private var quickActionDock: some View {
@@ -103,7 +102,7 @@ struct ProtocolTimelineView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
+        .background(Color(nsColor: Ground.card))
     }
 
     private var timelineEntries: [ProtocolTimelineEntry] {

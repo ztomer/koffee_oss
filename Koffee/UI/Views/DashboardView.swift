@@ -136,7 +136,7 @@ struct DashboardView: View {
             CaffeineStatWidget(
                 title: "BEDTIME",
                 value: "\(Int(caffeineAtBedtime))mg",
-                icon: "moon.fill",
+                icon: bedtimeStatusIcon,
                 color: bedtimeStatusColor
             )
             .frame(width: largeSize, height: largeSize)
@@ -148,7 +148,7 @@ struct DashboardView: View {
     }
 
     private var bedtimeStatusIcon: String {
-        caffeineAtBedtime <= safeLimit * 0.5 ? "moon.fill" : (caffeineAtBedtime <= safeLimit ? "eye.fill" : "exclamationmark.triangle.fill")
+        bedtimeSymbol(bedtimeMg: caffeineAtBedtime, limit: safeLimit)
     }
 
     private var bedtimeStatusColor: Color {
@@ -191,7 +191,7 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 16)
-                .fill(.ultraThinMaterial)
+                .fill(Color(nsColor: Ground.card))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16)

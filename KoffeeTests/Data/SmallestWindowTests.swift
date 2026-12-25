@@ -1,5 +1,4 @@
 import SwiftUI
-import Vision
 import XCTest
 @testable import Koffee
 
@@ -64,11 +63,12 @@ final class SmallestWindowTests: XCTestCase {
     /// Everything the dashboard says at the smallest size, read back off the picture.
     func test_every_word_can_be_read_at_the_smallest_size() throws {
         let picture = try RenderHarness.render(.smallestWindow)
-        let lines = try words(in: XCTUnwrap(picture.cgImage))
+        let lines = try ReadWord.all(in: picture).map(\.text)
         // Joined by the line, so a sentence below is whole only where the picture has it on one line.
         let text = lines.joined(separator: "\n")
         for sentence in [
-            "Caffeine Tolerance Alert", "You've taken caffeine 5 days in a row. Consider a", "to prevent tolerance build-up",
+            "Now 236mg", "Bedtime 82mg", "Planned 95mg", "Caffeine Tolerance Alert",
+            "You've taken caffeine 5 days in a row. Consider a", "to prevent tolerance build-up",
             "If you take the planned coffee", "Sleep limit 50mg", "Over sleep limit", "Best focus", "Current Caffeine"
         ] {
             XCTAssertTrue(text.contains(sentence), "\(sentence) is not in: \(lines)")
@@ -77,17 +77,6 @@ final class SmallestWindowTests: XCTestCase {
         let hours = lines.compactMap { $0.wholeMatch(of: /([0-2][0-9])[^0-9]{1,2}00/).map { String($0.1) } }
         let everyOther = ["07", "09", "11", "13", "15", "17", "19", "21", "23", "01"]
         XCTAssertTrue(everyOther.allSatisfy(hours.contains), "the axis cannot be read: \(lines)")
-    }
-
-    private func words(in image: CGImage) throws -> [String] {
-        let request = VNRecognizeTextRequest()
-        // Milliseconds; the accurate one loads a model first, 38 s on a new build of the app.
-        request.recognitionLevel = .fast
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["en-US"]
-        try VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-            .map { $0.replacingOccurrences(of: "\u{2019}", with: "'") }
     }
 
     /// Beside the tiles at the smallest width, no sentence of the banner takes a third line.

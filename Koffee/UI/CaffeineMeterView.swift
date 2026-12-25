@@ -44,12 +44,12 @@ struct CaffeineMeterView: View {
 
             Text(statusText)
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(statusColor)
+                .foregroundStyle(statusColor.ink)
         }
         .padding(6)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+                .fill(Color(nsColor: Ground.card))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8)

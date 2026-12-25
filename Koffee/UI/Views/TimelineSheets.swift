@@ -14,7 +14,7 @@ struct SidebarActionButton: View {
                 Text(label)
                     .font(.system(size: 9, weight: .medium))
             }
-            .foregroundStyle(color)
+            .foregroundStyle(color.ink)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .background(
