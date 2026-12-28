@@ -9,8 +9,8 @@ options:
 settings:
   base:
     PRODUCT_NAME: Koffee
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "26.0"
     # macOS is Apple silicon only (house policy): a Release build otherwise

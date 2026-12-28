@@ -6,6 +6,8 @@ commit changed.
 
 ## Unreleased
 
+## v0.3.0 -- Reminders arrive, a planned coffee counts only once you drink it, and the window has a background
+
 **The window has a background.** It was clear, so your wallpaper stood behind the words. It is the system's own
 window background now, light or dark, and the cards on it are solid, so neither the wallpaper nor the coffee in
 the tank gets under a sentence. Coloured words are darker in light and lighter in dark, enough to be read.
@@ -187,3 +189,4 @@ derivation (`CaffeinePK.caffeineFreeAt`) and 10 tests that were red before they 
 
 Re-check on your own setup: open the dashboard after a coffee — the line names the instant the
 level reaches 1 mg, and the day it falls on.
+
