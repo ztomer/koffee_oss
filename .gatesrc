@@ -62,9 +62,10 @@ GOH_ROADMAP=ROADMAP.md
 # The release kit `goh ship` drives (CIP.KOFFEEOSS): the ROADMAP's release path as one command.
 # It skips the full gate only on goh's recorded verdict for the start commit (`goh ship verdict`),
 # builds Release once (through tools/arch_gate.sh), installs /Applications/Koffee.app, proves its
-# version, and tags last; ship then pushes main and the tag. The kit installs, so no
+# version, and tags last; the push after it is main and the tag, both or neither. Name the version
+# (--version X.Y.Z): this checkout also holds the v2.x tags of the app Koffee_big. The kit installs, so no
 # GOH_SHIP_INSTALL. CHANGELOG.md's Unreleased is cut into the version's stanza (goh's changelog_cut).
-GOH_SHIP_RELEASE='tools/ship_release.sh {version}'
+GOH_SHIP_RELEASE='tools/ship_release.sh {version} && git push --atomic origin HEAD:refs/heads/main v{version}'
 GOH_SHIP_CHANGELOG=cut
 
 # The offscreen capture goh's pre-push check runs and judges (GOH.CAPTUREDECLARED, KO.CAPTUREDECL):

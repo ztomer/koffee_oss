@@ -130,4 +130,4 @@ notes="Koffee v$VERSION (build $NEXT_BUILD)${GOH_SHIP_SUMMARY:+
 
 $GOH_SHIP_SUMMARY}"
 git tag -a "v$VERSION" -m "$notes" || die "tagging v$VERSION failed"
-ok "tagged v$VERSION; goh ship pushes main and the tag"
+ok "tagged v$VERSION; .gatesrc GOH_SHIP_RELEASE pushes main and the tag"
