@@ -40,7 +40,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 # A repo holding the kit and a project.yml at 0.2.0 build 2, like the real one.
 repo="$work/repo" apps="$work/Applications"
 mkdir -p "$repo/tools" "$apps"
-cp "$kit" "$repo/tools/ship_release.sh"
+cp "$kit" "$repo/tools/ship_release.sh"  # with its mode: goh ship starts it as a program
 cat >"$repo/project.yml" <<'YML'
 name: Koffee
 settings:
@@ -87,7 +87,7 @@ run_kit() {
 		SHIP_RELEASE_APPLICATIONS="$apps" \
 		SHIP_RELEASE_QUIT_CMD=": >'$work/quit'" \
 		SHIP_RELEASE_LAUNCH_CMD=": >'$work/launched'" \
-		"$@" bash tools/ship_release.sh "$version" 2>&1)" || rc=$?
+		"$@" tools/ship_release.sh "$version" 2>&1)" || rc=$?
 }
 # add_entry TEXT: the next release has something to say (the kit refuses an empty Unreleased).
 add_entry() {
